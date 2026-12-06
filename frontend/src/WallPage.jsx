@@ -75,7 +75,7 @@ function groupIndividuals(individuals) {
   };
 }
 
-function FamilyCell({ family, wallKey }) {
+function FamilyCell({ family, wallKey, style }) {
   const { head, spouse, children } = groupIndividuals(family.individuals);
   const adultNames = [head, spouse].filter(Boolean).map((i) => i.firstName).join(' & ');
   const childNames = children.map((c) => c.firstName).join(', ');
@@ -83,7 +83,7 @@ function FamilyCell({ family, wallKey }) {
   const [photoFailed, setPhotoFailed] = useState(false);
 
   return (
-    <div className="wall-cell">
+    <div className="wall-cell" style={style}>
       {photoUrl && !photoFailed ? (
         <img
           src={photoUrl}
@@ -486,10 +486,29 @@ export default function WallPage() {
   // rendered height, not an estimate, so it stays correct even though rows on
   // a given page can be shorter than the tallest family elsewhere in the
   // directory (which is what the measurement grid's cellHeight reflects).
+  //
+  // Columns are split into half-width tracks (2 per family, each family
+  // spanning 2) so a partial last row - e.g. the final page holding only 2
+  // families on a 6-column display - can be centered horizontally: its
+  // first cell starts (columns - leftover) half-tracks in, i.e. half the
+  // missing width. Cells come out the same width as with whole tracks, since
+  // a 2-track span absorbs the extra gap between its halves.
+  const columns = layout?.columns || 0;
+  const familyItems = currentPage.type === 'family' ? currentPage.items : [];
+  const leftover = columns ? familyItems.length % columns : 0;
+  const lastRowStart = familyItems.length - leftover;
   const gridStyle = {
     ...measureGridStyle,
+    ...(columns ? { gridTemplateColumns: `repeat(${columns * 2}, 1fr)` } : {}),
     rowGap: 0,
     alignContent: 'space-evenly',
+  };
+  const familyCellStyle = (index) => {
+    if (!columns) return undefined;
+    if (leftover && index === lastRowStart) {
+      return { gridColumn: `${columns - leftover + 1} / span 2` };
+    }
+    return { gridColumn: 'span 2' };
   };
 
   return (
@@ -506,8 +525,13 @@ export default function WallPage() {
         <div className={`wall-page-fade${visible ? '' : ' wall-fade-out'}`}>
         {currentPage.type === 'family' ? (
           <div className="wall-grid" style={gridStyle}>
-            {currentPage.items.map((family) => (
-              <FamilyCell family={family} wallKey={wallKey} key={family._id} />
+            {currentPage.items.map((family, index) => (
+              <FamilyCell
+                family={family}
+                wallKey={wallKey}
+                style={familyCellStyle(index)}
+                key={family._id}
+              />
             ))}
           </div>
         ) : (
