@@ -498,15 +498,21 @@ export default function WallPage() {
         <h1><SiteLogo className="site-logo" />{title}</h1>
       </header>
       <div className="wall-content" ref={containerRef}>
+        {/* The fade lives on this wrapper rather than on the grid/roster
+            elements themselves: those two are different elements, so
+            switching between a roster page and a family page swaps one for
+            the other, and the newly mounted one would appear at full opacity
+            with no fade-in. This wrapper stays mounted across every page. */}
+        <div className={`wall-page-fade${visible ? '' : ' wall-fade-out'}`}>
         {currentPage.type === 'family' ? (
-          <div className={`wall-grid${visible ? '' : ' wall-fade-out'}`} style={gridStyle}>
+          <div className="wall-grid" style={gridStyle}>
             {currentPage.items.map((family) => (
               <FamilyCell family={family} wallKey={wallKey} key={family._id} />
             ))}
           </div>
         ) : (
           <div
-            className={`wall-roster-page${visible ? '' : ' wall-fade-out'}`}
+            className="wall-roster-page"
             style={{ gap: 0, justifyContent: 'space-evenly' }}
           >
             {currentPage.blocks.map((block) => (
@@ -532,6 +538,7 @@ export default function WallPage() {
             ))}
           </div>
         )}
+        </div>
 
         <div className="wall-grid wall-grid-measure" style={measureGridStyle} ref={measureRef} aria-hidden="true">
           {families.map((family) => (
