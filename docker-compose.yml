@@ -1,3 +1,7 @@
+# Pinned so the stack keeps its name whatever the checkout folder is called
+# (Compose otherwise names the project after the folder).
+name: churchdirectory
+
 services:
   churchdirectory-db:
     image: mongo:4.4
