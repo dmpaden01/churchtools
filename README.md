@@ -1,6 +1,6 @@
 # Church Directory App
 
-A full-stack church directory admin tool: manage families and individuals, upload family/individual photos, import legacy directory data from PDF exports, and control access with login/role-based accounts.
+A full-stack church directory admin tool: manage families and individuals, upload family/individual photos, import legacy directory data from PDF exports, and control access with per-tool permissions.
 
 ## Stack
 
@@ -109,7 +109,7 @@ The app is one backend and one frontend that host several church tools ("modules
 URLs:
 
 - `/` - list of the tools the user can use. A user with only one tool goes straight to it instead (and gets no home button), whatever hostname is used.
-- `/directory/...` - Church Directory (families, dates, map, PDF import). The old top-level paths (`/families/:id`, `/dates`, `/map`, `/import`) redirect there.
+- `/directory/...` - Directory (families, dates, map, PDF import). The old top-level paths (`/families/:id`, `/dates`, `/map`, `/import`) redirect there.
 - `/users`, `/settings`, `/account` - shared across tools.
 - `/wall?key=...` - the wall display (unchanged).
 - API paths are unchanged (`/api/families`, `/api/map`, `/api/wall`, `/api/settings/maps`, ...).
@@ -120,8 +120,13 @@ URLs:
 - Drag-and-drop photo upload for families and individuals, stored directly in MongoDB as binary data (served via `/api/families/:id/photo` and `/api/families/:id/individuals/:index/photo`) so all family data lives in one place
 - Search families by last name
 - Import families from a legacy directory PDF export, including best-effort photo extraction, with a per-family review step before anything is saved
-- Username/password login with `admin` and `user` roles; admins manage the directory and other user accounts; users can change their own password
-- Self-service account registration: a visitor requests an account with their email/first/last name, confirms their email via a link, then waits for an admin to approve or deny the request from the Users page. Approval emails a "Set Password" link; denial emails a notice to contact the Church Office.
+- Username/password login with per-tool permissions, ticked per user on the Users page (click a user):
+  - **Global admin** - everything in every tool, plus Users and Settings
+  - **Directory: View** - search and view families, Dates, Map (given to newly approved registrations)
+  - **Directory: Admin** - also add/edit/delete/import families, review flagged families, see birth and anniversary years
+  
+  Permissions are read from the database on every request, so changes apply immediately. Each module declares its own permissions in its backend manifest (`backend/modules/<name>/index.js`). On first start after upgrading from the old admin/user roles, accounts are converted automatically (admin -> Global admin, user -> Directory: View). Everyone can change their own password.
+- Self-service account registration: a visitor requests an account with their email/first/last name, confirms their email via a link, then waits for a global admin to approve or deny the request from the Users page. Approval emails a "Set Password" link; denial emails a notice to contact the Church Office.
 
 ## Notes
 

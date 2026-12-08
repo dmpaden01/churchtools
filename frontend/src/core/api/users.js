@@ -6,11 +6,18 @@ export async function listUsers() {
   return res.json();
 }
 
-export async function createUser({ username, password, role, firstName, lastName }) {
+// { groups: [{ id, name, permissions: [{ key, label, description, implies? }] }], defaults: [keys] }
+export async function listPermissions() {
+  const res = await fetch(`${BASE_URL}/permissions`);
+  if (!res.ok) throw new Error('Failed to load permissions');
+  return res.json();
+}
+
+export async function createUser({ username, password, permissions, firstName, lastName }) {
   const res = await fetch(BASE_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ username, password, role, firstName, lastName }),
+    body: JSON.stringify({ username, password, permissions, firstName, lastName }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
@@ -70,15 +77,15 @@ export async function denyUser(id) {
   return res.json();
 }
 
-export async function updateUserRole(id, role) {
-  const res = await fetch(`${BASE_URL}/${id}/role`, {
+export async function updateUserPermissions(id, permissions) {
+  const res = await fetch(`${BASE_URL}/${id}/permissions`, {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ role }),
+    body: JSON.stringify({ permissions }),
   });
   if (!res.ok) {
     const err = await res.json().catch(() => ({}));
-    throw new Error(err.error || 'Failed to change role');
+    throw new Error(err.error || 'Failed to update permissions');
   }
   return res.json();
 }

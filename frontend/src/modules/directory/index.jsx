@@ -15,15 +15,14 @@ const familiesActive = (pathname) => pathname === '/directory'
   || pathname.startsWith('/directory/families')
   || pathname.startsWith('/directory/import');
 
-// Church Directory module manifest - see modules/index.js for the fields.
+// Directory module manifest - see modules/index.js for the fields.
 // oxlint-disable-next-line react/only-export-components -- a manifest, not a component
 export default {
   id: 'directory',
-  name: 'Church Directory',
-  shortName: 'Directory',
+  name: 'Directory',
   path: '/directory',
-  // Every signed-in user can use the directory (until per-tool permissions).
-  canAccess: () => true,
+  // Directory: view (Directory: admin and global admins have it too).
+  canAccess: (user) => user.can.includes('directory.view'),
 
   tabs: [
     { label: 'Families', to: '/directory', isActive: familiesActive },

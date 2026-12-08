@@ -2,18 +2,25 @@ import express from 'express';
 import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { ADMIN, defaultPermissions, permissionGroups, sanitizePermissions } from '../permissions.js';
 import { sendApprovalEmail, sendDenialEmail, sendPasswordResetEmail } from '../utils/mailer.js';
 import { EMAIL_RE } from '../utils/email.js';
 
 const router = express.Router();
 
 const PASSWORD_SETUP_TTL_MS = 48 * 60 * 60 * 1000; // 48 hours
-const USER_FIELDS = 'username role status firstName lastName createdAt';
+const USER_FIELDS = 'username permissions status firstName lastName createdAt';
 
-router.use(requireAuth, requireRole('admin'));
+router.use(requireAuth, requirePermission(ADMIN));
 
-// GET /api/users - list all users, including pending registrations (admin only)
+// GET /api/users/permissions - every permission that can be ticked on the
+// Users page, grouped by tool, plus which ones new registrations get.
+router.get('/permissions', (req, res) => {
+  res.json({ groups: permissionGroups(), defaults: defaultPermissions() });
+});
+
+// GET /api/users - list all users, including pending registrations (global admin only)
 router.get('/', async (req, res) => {
   try {
     const users = await User.find({}, USER_FIELDS).sort({ username: 1 }).lean();
@@ -23,19 +30,18 @@ router.get('/', async (req, res) => {
   }
 });
 
-// POST /api/users - create a new user directly (admin only)
+// POST /api/users - create a new user directly (global admin only)
 router.post('/', async (req, res) => {
   try {
-    const { username, password, role, firstName, lastName } = req.body;
+    const { username, password, firstName, lastName } = req.body;
     if (!username || !password || !firstName?.trim() || !lastName?.trim()) {
       return res.status(400).json({ error: 'Username, password, and first and last name are required.' });
     }
     if (password.length < 8) {
       return res.status(400).json({ error: 'Password must be at least 8 characters.' });
     }
-    if (!['admin', 'user'].includes(role)) {
-      return res.status(400).json({ error: 'Role must be either "admin" or "user".' });
-    }
+    const permissions = sanitizePermissions(req.body.permissions ?? defaultPermissions());
+    if (!permissions) return res.status(400).json({ error: 'Permissions must be a list.' });
 
     const normalizedUsername = username.trim().toLowerCase();
     const existing = await User.findOne({ username: normalizedUsername });
@@ -45,7 +51,7 @@ router.post('/', async (req, res) => {
     const user = await User.create({
       username: normalizedUsername,
       passwordHash,
-      role,
+      permissions,
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       status: 'active',
@@ -53,7 +59,7 @@ router.post('/', async (req, res) => {
     res.status(201).json({
       _id: user._id,
       username: user.username,
-      role: user.role,
+      permissions: user.permissions,
       firstName: user.firstName,
       lastName: user.lastName,
       createdAt: user.createdAt,
@@ -63,7 +69,7 @@ router.post('/', async (req, res) => {
   }
 });
 
-// POST /api/users/:id/approve - approve a pending registration (admin only)
+// POST /api/users/:id/approve - approve a pending registration (global admin only)
 router.post('/:id/approve', async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
@@ -88,7 +94,7 @@ router.post('/:id/approve', async (req, res) => {
   }
 });
 
-// POST /api/users/:id/deny - deny a pending registration (admin only)
+// POST /api/users/:id/deny - deny a pending registration (global admin only)
 router.post('/:id/deny', async (req, res) => {
   try {
     const user = await User.findById(req.params.id);
@@ -110,18 +116,16 @@ router.post('/:id/deny', async (req, res) => {
   }
 });
 
-// PUT /api/users/:id/role - change a user's role between admin and user (admin only)
-router.put('/:id/role', async (req, res) => {
+// PUT /api/users/:id/permissions - replace a user's permissions (global admin only)
+router.put('/:id/permissions', async (req, res) => {
   try {
-    const { role } = req.body;
-    if (!['admin', 'user'].includes(role)) {
-      return res.status(400).json({ error: 'Role must be either "admin" or "user".' });
-    }
-    if (req.params.id === req.user.id) {
-      return res.status(400).json({ error: 'You cannot change your own role while signed in as it.' });
+    const permissions = sanitizePermissions(req.body.permissions);
+    if (!permissions) return res.status(400).json({ error: 'Permissions must be a list.' });
+    if (req.params.id === req.user.id && !permissions.includes(ADMIN)) {
+      return res.status(400).json({ error: 'You cannot remove your own global admin permission while signed in as it.' });
     }
 
-    const user = await User.findByIdAndUpdate(req.params.id, { role }, { new: true, select: USER_FIELDS });
+    const user = await User.findByIdAndUpdate(req.params.id, { permissions }, { new: true, select: USER_FIELDS });
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json(user);
   } catch (err) {
@@ -129,7 +133,7 @@ router.put('/:id/role', async (req, res) => {
   }
 });
 
-// PUT /api/users/:id - correct a user's email/username and first/last name (admin only)
+// PUT /api/users/:id - correct a user's email/username and first/last name (global admin only)
 router.put('/:id', async (req, res) => {
   try {
     const username = (req.body.username || '').trim().toLowerCase();
@@ -159,7 +163,7 @@ router.put('/:id', async (req, res) => {
     res.json({
       _id: user._id,
       username: user.username,
-      role: user.role,
+      permissions: user.permissions,
       status: user.status,
       firstName: user.firstName,
       lastName: user.lastName,
@@ -170,7 +174,7 @@ router.put('/:id', async (req, res) => {
   }
 });
 
-// POST /api/users/:id/send-password-reset - email the user a password reset link (admin only)
+// POST /api/users/:id/send-password-reset - email the user a password reset link (global admin only)
 router.post('/:id/send-password-reset', async (req, res) => {
   try {
     const user = await User.findById(req.params.id);

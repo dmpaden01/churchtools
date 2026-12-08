@@ -1,5 +1,6 @@
 import bcrypt from 'bcryptjs';
 import User from '../models/User.js';
+import { ADMIN } from '../permissions.js';
 
 // Optional first-admin bootstrap, run once at startup: if ADMIN_USERNAME/ADMIN_PASSWORD
 // are set and no user with that username exists yet, create it as an admin. Idempotent
@@ -19,6 +20,6 @@ export async function seedAdminUser() {
   if (existing) return;
 
   const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 12);
-  await User.create({ username, passwordHash, role: 'admin' });
+  await User.create({ username, passwordHash, permissions: [ADMIN] });
   console.log(`👤 Bootstrapped admin user "${username}" from ADMIN_USERNAME/ADMIN_PASSWORD.`);
 }

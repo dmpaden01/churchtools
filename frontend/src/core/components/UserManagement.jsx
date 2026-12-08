@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
-import { listUsers, createUser, deleteUser, approveUser, denyUser, updateUserRole } from '../api/users';
+import { listUsers, listPermissions, createUser, deleteUser, approveUser, denyUser } from '../api/users';
 import EditUserForm from './EditUserForm';
+import PermissionPicker from './PermissionPicker';
+import { permissionSummary } from '../utils/permissions';
 import './UserManagement.css';
 
-const emptyForm = { username: '', password: '', role: 'user', firstName: '', lastName: '' };
+const emptyForm = { username: '', password: '', firstName: '', lastName: '' };
 
 const SORT_STORAGE_KEY = 'users.sortByLastName';
 
@@ -49,8 +51,9 @@ export default function UserManagement({ currentUser }) {
   const [editMessage, setEditMessage] = useState(null);
   const [decidingId, setDecidingId] = useState(null);
   const [decisionError, setDecisionError] = useState(null);
-  const [roleUpdatingId, setRoleUpdatingId] = useState(null);
-  const [roleError, setRoleError] = useState(null);
+  // { groups, defaults } from the server - see core/permissions.js.
+  const [permissionInfo, setPermissionInfo] = useState(null);
+  const [newPermissions, setNewPermissions] = useState([]);
   const [sortByLastName, setSortByLastName] = useState(loadSortByLastName);
 
   const loadUsers = () => {
@@ -63,6 +66,15 @@ export default function UserManagement({ currentUser }) {
 
   useEffect(loadUsers, []);
 
+  useEffect(() => {
+    listPermissions()
+      .then((info) => {
+        setPermissionInfo(info);
+        setNewPermissions(info.defaults);
+      })
+      .catch((err) => setError(err.message));
+  }, []);
+
   const setField = (field) => (e) => setForm((prev) => ({ ...prev, [field]: e.target.value }));
 
   const handleCreate = async (e) => {
@@ -70,8 +82,9 @@ export default function UserManagement({ currentUser }) {
     setSaving(true);
     setFormError(null);
     try {
-      await createUser(form);
+      await createUser({ ...form, permissions: newPermissions });
       setForm(emptyForm);
+      setNewPermissions(permissionInfo?.defaults ?? []);
       setShowForm(false);
       loadUsers();
     } catch (err) {
@@ -118,18 +131,10 @@ export default function UserManagement({ currentUser }) {
     }
   };
 
-  const handleRoleToggle = async (user) => {
-    const newRole = user.role === 'admin' ? 'user' : 'admin';
-    setRoleUpdatingId(user._id);
-    setRoleError(null);
-    try {
-      await updateUserRole(user._id, newRole);
-      loadUsers();
-    } catch (err) {
-      setRoleError(err.message);
-    } finally {
-      setRoleUpdatingId(null);
-    }
+  const toggleEdit = (user) => {
+    setEditTargetId(editTargetId === user._id ? null : user._id);
+    setEditMessage(null);
+    setShowForm(false);
   };
 
   const handleSortToggle = () => {
@@ -192,13 +197,12 @@ export default function UserManagement({ currentUser }) {
               required
             />
           </div>
-          <div className="field-group">
-            <label>Role *</label>
-            <select value={form.role} onChange={setField('role')}>
-              <option value="user">User</option>
-              <option value="admin">Admin</option>
-            </select>
-          </div>
+          {permissionInfo && (
+            <div className="field-group">
+              <label>Permissions</label>
+              <PermissionPicker groups={permissionInfo.groups} value={newPermissions} onChange={setNewPermissions} />
+            </div>
+          )}
           <button type="submit" className="primary-btn" disabled={saving}>
             {saving ? 'Creating...' : 'Create User'}
           </button>
@@ -211,6 +215,12 @@ export default function UserManagement({ currentUser }) {
       {!loading && pending.length > 0 && (
         <div className="pending-approval-section">
           <h3>Pending Approval</h3>
+          {permissionInfo && (
+            <p className="pending-approval-hint">
+              Approved accounts get {permissionSummary(permissionInfo.groups, permissionInfo.defaults) ?? 'no access'}.
+              You can change that afterwards by clicking the user.
+            </p>
+          )}
           {decisionError && <div className="form-error">{decisionError}</div>}
           <ul className="user-list">
             {pending.map((user) => (
@@ -245,51 +255,30 @@ export default function UserManagement({ currentUser }) {
         </div>
       )}
 
-      {!loading && roleError && <div className="form-error">{roleError}</div>}
-
       {!loading && (
         <ul className="user-list">
           {others.map((user) => (
-            <li key={user._id} className="user-list-item">
-              <div className="user-list-row">
+            <li key={user._id} className={`user-list-item${editTargetId === user._id ? ' is-open' : ''}`}>
+              {/* Clicking anywhere on the row (except its buttons) opens the editor. */}
+              <div className="user-list-row is-clickable" onClick={() => toggleEdit(user)}>
                 <div className="user-list-info">
                   <strong>{displayName(user, sortByLastName)}</strong>
                   {(user.firstName || user.lastName) && (
                     <span className="pending-email">{user.username}</span>
                   )}
-                  <label
-                    className="toggle-switch"
-                    title={
-                      user._id === currentUser.id
-                        ? 'You cannot change your own role'
-                        : `Switch to ${user.role === 'admin' ? 'User' : 'Admin'}`
-                    }
-                  >
-                    <input
-                      type="checkbox"
-                      checked={user.role === 'admin'}
-                      disabled={user._id === currentUser.id || roleUpdatingId === user._id}
-                      onChange={() => handleRoleToggle(user)}
-                    />
-                    <span className="toggle-switch-track">
-                      <span className="toggle-switch-thumb" />
-                    </span>
-                    <span className="toggle-switch-text">{user.role === 'admin' ? 'Admin' : 'User'}</span>
-                  </label>
+                  {permissionInfo && (() => {
+                    const summary = permissionSummary(permissionInfo.groups, user.permissions);
+                    return (
+                      <span className={`permission-badge${summary ? '' : ' is-none'}`}>{summary ?? 'No access'}</span>
+                    );
+                  })()}
                   {STATUS_LABELS[user.status] && (
                     <span className="status-badge">{STATUS_LABELS[user.status]}</span>
                   )}
                 </div>
-                <div className="user-list-actions">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditTargetId(editTargetId === user._id ? null : user._id);
-                      setEditMessage(null);
-                      setShowForm(false);
-                    }}
-                  >
-                    Edit User
+                <div className="user-list-actions" onClick={(e) => e.stopPropagation()}>
+                  <button type="button" onClick={() => toggleEdit(user)}>
+                    {editTargetId === user._id ? 'Close' : 'Edit User'}
                   </button>
                   {user._id !== currentUser.id && (
                     <button type="button" className="danger-btn-outline" onClick={() => handleDelete(user)}>Delete</button>
@@ -304,6 +293,8 @@ export default function UserManagement({ currentUser }) {
               {editTargetId === user._id && (
                 <EditUserForm
                   user={user}
+                  isSelf={user._id === currentUser.id}
+                  permissionGroups={permissionInfo?.groups}
                   onCancel={() => setEditTargetId(null)}
                   onSaved={() => {
                     setEditTargetId(null);

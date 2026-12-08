@@ -7,6 +7,8 @@ import authRouter from './core/routes/auth.js';
 import usersRouter from './core/routes/users.js';
 import settingsRouter from './core/routes/settings.js';
 import { seedAdminUser } from './core/utils/seedAdmin.js';
+import { migrateRolesToPermissions } from './core/utils/migratePermissions.js';
+import { registerModulePermissions } from './core/permissions.js';
 
 dotenv.config();
 
@@ -17,14 +19,7 @@ const PORT = process.env.PORT || 5000;
 app.use(express.json());
 app.use(cookieParser());
 
-// Connect to MongoDB
-mongoose.connect(process.env.MONGO_URI)
-  .then(async () => {
-    console.log('🍃 MongoDB Connected Successfully');
-    await seedAdminUser();
-    for (const mod of modules) await mod.onDatabaseReady?.();
-  })
-  .catch((err) => console.error('❌ MongoDB Connection Error:', err));
+for (const mod of modules) registerModulePermissions(mod);
 
 // Test API Route
 app.get('/api/test', (req, res) => {
@@ -40,6 +35,16 @@ app.use('/api/settings', settingsRouter);
 
 for (const mod of modules) mod.registerRoutes(app);
 
-app.listen(PORT, () => {
-  console.log(`🚀 Server running on http://localhost:${PORT}`);
-});
+// Connect to MongoDB, bring the data up to date, then start taking requests
+// (so nobody is checked against not-yet-migrated permissions).
+mongoose.connect(process.env.MONGO_URI)
+  .then(async () => {
+    console.log('🍃 MongoDB Connected Successfully');
+    await migrateRolesToPermissions();
+    await seedAdminUser();
+    for (const mod of modules) await mod.onDatabaseReady?.();
+    app.listen(PORT, () => {
+      console.log(`🚀 Server running on http://localhost:${PORT}`);
+    });
+  })
+  .catch((err) => console.error('❌ MongoDB Connection Error:', err));

@@ -1,7 +1,8 @@
 import express from 'express';
 import Setting, { SINGLETON_ID } from '../models/Setting.js';
 import upload from '../middleware/upload.js';
-import { requireAuth, requireRole } from '../middleware/auth.js';
+import { requireAuth, requirePermission } from '../middleware/auth.js';
+import { ADMIN } from '../permissions.js';
 import { generateFaviconBuffer } from '../utils/generateFavicon.js';
 import { savePhoto, deletePhoto, photoAbsolutePath } from '../utils/photoStorage.js';
 import { gitVersion } from '../utils/gitVersion.js';
@@ -41,7 +42,7 @@ router.get('/favicon', async (req, res) => {
 
 // PUT /api/settings/logo - upload a new site logo (admin only). Stores the
 // original as-is and derives+stores the 50x50 favicon from it in one step.
-router.put('/logo', requireAuth, requireRole('admin'), upload.single('logo'), async (req, res) => {
+router.put('/logo', requireAuth, requirePermission(ADMIN), upload.single('logo'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No image file was provided.' });
 
@@ -69,7 +70,7 @@ router.put('/logo', requireAuth, requireRole('admin'), upload.single('logo'), as
 });
 
 // DELETE /api/settings/logo - revert to the built-in default (admin only)
-router.delete('/logo', requireAuth, requireRole('admin'), async (req, res) => {
+router.delete('/logo', requireAuth, requirePermission(ADMIN), async (req, res) => {
   try {
     const previous = await Setting.findByIdAndUpdate(SINGLETON_ID, { $unset: { logo: '', favicon: '' } });
     await Promise.all([deletePhoto(previous?.logo?.filename), deletePhoto(previous?.favicon?.filename)]);
@@ -97,7 +98,7 @@ router.get('/site-name', async (req, res) => {
 });
 
 // PUT /api/settings/site-name (admin only) - blank clears it back to unset.
-router.put('/site-name', requireAuth, requireRole('admin'), async (req, res) => {
+router.put('/site-name', requireAuth, requirePermission(ADMIN), async (req, res) => {
   try {
     const siteName = typeof req.body.siteName === 'string' ? req.body.siteName.trim() : '';
     if (siteName) {
@@ -123,7 +124,7 @@ router.get('/church-name', async (req, res) => {
 });
 
 // PUT /api/settings/church-name (admin only) - blank clears it back to unset.
-router.put('/church-name', requireAuth, requireRole('admin'), async (req, res) => {
+router.put('/church-name', requireAuth, requirePermission(ADMIN), async (req, res) => {
   try {
     const churchName = typeof req.body.churchName === 'string' ? req.body.churchName.trim() : '';
     if (churchName) {

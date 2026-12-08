@@ -3,7 +3,7 @@ import { PDFParse } from 'pdf-parse';
 import Family from '../models/Family.js';
 import upload from '../../../core/middleware/upload.js';
 import uploadPdf from '../middleware/uploadPdf.js';
-import { requireRole } from '../../../core/middleware/auth.js';
+import { hasPermission, requirePermission } from '../../../core/middleware/auth.js';
 import { savePhoto, deletePhoto, photoAbsolutePath } from '../../../core/utils/photoStorage.js';
 import {
   parseDirectoryPdf,
@@ -116,8 +116,10 @@ const ALL_SEARCH_FIELDS = [
 // Fields stored as "MM/DD[/YYYY]" whose year only admins get to see.
 const YEAR_FIELDS = ['anniversary', 'individuals.birthday'];
 
+// Directory admins (and global admins) see birth/anniversary years and
+// review details; everyone else gets them stripped.
 function isAdmin(req) {
-  return req.user?.role === 'admin';
+  return hasPermission(req, 'directory.admin');
 }
 
 // Plain-object copy of a family with birthday/anniversary years removed, for
@@ -207,7 +209,7 @@ router.get('/dates', async (req, res) => {
 
 // POST /api/families/parse-pdf - extract draft families from a legacy directory PDF for review.
 // Nothing is saved here; the client reviews/completes each draft and creates it via POST /.
-router.post('/parse-pdf', requireRole('admin'), uploadPdf.single('pdf'), async (req, res) => {
+router.post('/parse-pdf', requirePermission('directory.admin'), uploadPdf.single('pdf'), async (req, res) => {
   try {
     if (!req.file) return res.status(400).json({ error: 'No PDF file was provided.' });
     const parser = new PDFParse({ data: req.file.buffer });
@@ -324,9 +326,9 @@ router.get('/:id', async (req, res) => {
 
 // PATCH /api/families/:id/complete-review - dismisses needsReview and any
 // import-review notes/highlights without touching the family's actual data
-// (admin only). Lets a reviewer confirm a flagged family looks fine as-is
+// (directory admin only). Lets a reviewer confirm a flagged family looks fine as-is
 // from the read-only view, without a full edit-and-save round trip.
-router.patch('/:id/complete-review', requireRole('admin'), async (req, res) => {
+router.patch('/:id/complete-review', requirePermission('directory.admin'), async (req, res) => {
   try {
     const family = await Family.findByIdAndUpdate(
       req.params.id,
@@ -341,11 +343,11 @@ router.patch('/:id/complete-review', requireRole('admin'), async (req, res) => {
 });
 
 // PATCH /api/families/:id/flag-review - marks a family as needing a
-// follow-up check, with an optional note (admin only). Lets a reviewer flag
+// follow-up check, with an optional note (directory admin only). Lets a reviewer flag
 // something noticed in passing (e.g. told in conversation that an address is
 // wrong) straight from the read-only view, before the correct info is known
 // and without a full edit-and-save round trip.
-router.patch('/:id/flag-review', requireRole('admin'), async (req, res) => {
+router.patch('/:id/flag-review', requirePermission('directory.admin'), async (req, res) => {
   try {
     const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
     const update = { $set: { needsReview: true } };
@@ -359,8 +361,8 @@ router.patch('/:id/flag-review', requireRole('admin'), async (req, res) => {
   }
 });
 
-// POST /api/families - create a new family (admin only)
-router.post('/', requireRole('admin'), upload.any(), async (req, res) => {
+// POST /api/families - create a new family (directory admin only)
+router.post('/', requirePermission('directory.admin'), upload.any(), async (req, res) => {
   try {
     const payload = JSON.parse(req.body.data || '{}');
     const files = req.files || [];
@@ -399,8 +401,8 @@ router.post('/', requireRole('admin'), upload.any(), async (req, res) => {
   }
 });
 
-// PUT /api/families/:id - update an existing family (admin only)
-router.put('/:id', requireRole('admin'), upload.any(), async (req, res) => {
+// PUT /api/families/:id - update an existing family (directory admin only)
+router.put('/:id', requirePermission('directory.admin'), upload.any(), async (req, res) => {
   try {
     const existing = await Family.findById(req.params.id);
     if (!existing) return res.status(404).json({ error: 'Family not found' });
@@ -446,8 +448,8 @@ router.put('/:id', requireRole('admin'), upload.any(), async (req, res) => {
   }
 });
 
-// DELETE /api/families/:id (admin only)
-router.delete('/:id', requireRole('admin'), async (req, res) => {
+// DELETE /api/families/:id (directory admin only)
+router.delete('/:id', requirePermission('directory.admin'), async (req, res) => {
   try {
     const family = await Family.findByIdAndDelete(req.params.id);
     if (!family) return res.status(404).json({ error: 'Family not found' });

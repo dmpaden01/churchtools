@@ -3,7 +3,8 @@ import crypto from 'crypto';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
-import { requireAuth, requireRole, AUTH_COOKIE } from '../middleware/auth.js';
+import { requireAuth, requirePermission, AUTH_COOKIE } from '../middleware/auth.js';
+import { ADMIN, defaultPermissions, effectivePermissions } from '../permissions.js';
 import { sendVerificationEmail, sendAdminNotificationEmail, sendPasswordResetEmail } from '../utils/mailer.js';
 import { EMAIL_RE } from '../utils/email.js';
 
@@ -33,6 +34,19 @@ function cookieOptions() {
     // Unset = host-only cookie, as before.
     domain: process.env.COOKIE_DOMAIN || undefined,
     path: '/',
+  };
+}
+
+// The signed-in user as the frontend sees it, from /me and login alike:
+// `permissions` is what they hold (as ticked on the Users page), `can` is
+// what that adds up to (global admin = everything; admin implies view).
+function userResponse(user) {
+  return {
+    id: user._id,
+    username: user.username,
+    permissions: user.permissions || [],
+    can: effectivePermissions(user.permissions),
+    receiveAdminNotifications: user.receiveAdminNotifications,
   };
 }
 
@@ -77,13 +91,13 @@ router.post('/login', async (req, res) => {
     if (!valid) return res.status(401).json({ error: 'Invalid username or password.' });
 
     const token = jwt.sign(
-      { sub: user._id.toString(), username: user.username, role: user.role },
+      { sub: user._id.toString(), username: user.username },
       process.env.JWT_SECRET,
       { expiresIn: '7d' },
     );
 
     res.cookie(AUTH_COOKIE, token, cookieOptions());
-    res.json({ id: user._id, username: user.username, role: user.role });
+    res.json(userResponse(user));
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -101,15 +115,10 @@ router.post('/logout', (req, res) => {
 
 // GET /api/auth/me
 router.get('/me', requireAuth, async (req, res) => {
+  // Read fresh from the db: an admin can change the username (it's the
+  // account's email address) or permissions mid-session.
   const user = await User.findById(req.user.id);
-  // Username comes from the db rather than the token, since an admin can
-  // change it (it's the account's email address) mid-session.
-  res.json({
-    id: user._id,
-    username: user.username,
-    role: req.user.role,
-    receiveAdminNotifications: user.receiveAdminNotifications,
-  });
+  res.json(userResponse(user));
 });
 
 // PUT /api/auth/password - change your own password (requires current password)
@@ -138,7 +147,7 @@ router.put('/password', requireAuth, async (req, res) => {
 });
 
 // PUT /api/auth/notification-settings - admin opts in/out of new-registration emails
-router.put('/notification-settings', requireAuth, requireRole('admin'), async (req, res) => {
+router.put('/notification-settings', requireAuth, requirePermission(ADMIN), async (req, res) => {
   try {
     const { receiveAdminNotifications } = req.body;
     if (typeof receiveAdminNotifications !== 'boolean') {
@@ -188,6 +197,7 @@ router.post('/register', async (req, res) => {
       existing.firstName = firstName.trim();
       existing.lastName = lastName.trim();
       existing.status = 'pending_verification';
+      existing.permissions = defaultPermissions();
       existing.emailVerifyToken = token;
       existing.emailVerifyTokenExpires = expires;
       existing.passwordSetupToken = undefined;
@@ -198,7 +208,7 @@ router.post('/register', async (req, res) => {
         username: normalizedEmail,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        role: 'user',
+        permissions: defaultPermissions(),
         status: 'pending_verification',
         emailVerifyToken: token,
         emailVerifyTokenExpires: expires,
@@ -236,7 +246,8 @@ router.get('/verify-email', async (req, res) => {
     // defaults don't retroactively backfill existing documents - so treat a
     // missing field the same as true (only an explicit opt-out excludes them),
     // matching the "opt-out" semantics the settings UI already assumes.
-    const admins = await User.find({ role: 'admin', receiveAdminNotifications: { $ne: false } });
+    // Only global admins can approve accounts, so only they are told.
+    const admins = await User.find({ permissions: ADMIN, receiveAdminNotifications: { $ne: false } });
     const adminEmails = admins.map((admin) => admin.username).filter((username) => EMAIL_RE.test(username));
     await Promise.all(
       adminEmails.map((adminEmail) =>

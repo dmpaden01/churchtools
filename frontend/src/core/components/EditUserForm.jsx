@@ -1,10 +1,17 @@
 import { useState } from 'react';
-import { updateUser, sendPasswordResetEmail } from '../api/users';
+import { updateUser, updateUserPermissions, sendPasswordResetEmail } from '../api/users';
 import ResetPasswordForm from './ResetPasswordForm';
+import PermissionPicker from './PermissionPicker';
 
-// Inline panel an admin opens from "Edit User" to correct a user's email/name or reset their password.
-export default function EditUserForm({ user, onSaved, onPasswordReset, onResetEmailSent, onCancel }) {
+const sameSet = (a, b) => a.length === b.length && a.every((key) => b.includes(key));
+
+// Inline panel a global admin opens by clicking a user: correct their
+// email/name, tick their permissions, or reset their password.
+export default function EditUserForm({
+  user, isSelf, permissionGroups, onSaved, onPasswordReset, onResetEmailSent, onCancel,
+}) {
   const [username, setUsername] = useState(user.username);
+  const [permissions, setPermissions] = useState(user.permissions || []);
   const [firstName, setFirstName] = useState(user.firstName || '');
   const [lastName, setLastName] = useState(user.lastName || '');
   const [error, setError] = useState(null);
@@ -17,7 +24,15 @@ export default function EditUserForm({ user, onSaved, onPasswordReset, onResetEm
     setError(null);
     setSaving(true);
     try {
-      await updateUser(user._id, { username, firstName, lastName });
+      // Only send what changed, so permissions can be adjusted on older
+      // accounts that have no name on file (names are required when saved).
+      const detailsChanged = username !== user.username
+        || firstName !== (user.firstName || '')
+        || lastName !== (user.lastName || '');
+      if (detailsChanged) await updateUser(user._id, { username, firstName, lastName });
+      if (!sameSet(permissions, user.permissions || [])) {
+        await updateUserPermissions(user._id, permissions);
+      }
       onSaved();
     } catch (err) {
       setError(err.message);
@@ -51,17 +66,29 @@ export default function EditUserForm({ user, onSaved, onPasswordReset, onResetEm
             value={firstName}
             onChange={(e) => setFirstName(e.target.value)}
             autoFocus
-            required
+            required={Boolean(user.firstName)}
           />
         </div>
         <div className="field-group">
           <label>Last Name *</label>
-          <input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
+          <input type="text" value={lastName} onChange={(e) => setLastName(e.target.value)} required={Boolean(user.lastName)} />
         </div>
         <div className="field-group">
           <label>Email Address *</label>
           <input type="text" value={username} onChange={(e) => setUsername(e.target.value)} required />
         </div>
+        {permissionGroups && (
+          <div className="field-group">
+            <label>Permissions</label>
+            <PermissionPicker
+              groups={permissionGroups}
+              value={permissions}
+              onChange={setPermissions}
+              lockAdmin={isSelf}
+              disabled={busy}
+            />
+          </div>
+        )}
         <div className="edit-user-form-actions">
           <button type="submit" className="primary-btn" disabled={busy}>
             {saving ? 'Saving...' : 'Save'}

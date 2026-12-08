@@ -1,4 +1,5 @@
 import nodemailer from 'nodemailer';
+import Setting, { SINGLETON_ID } from '../models/Setting.js';
 
 let transporter;
 
@@ -38,29 +39,48 @@ function sendMail({ to, subject, html }) {
   });
 }
 
+const FALLBACK_SITE_NAME = 'Our Church';
+
+const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ({
+  '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+}[c]));
+
+// The church's name (Settings > Church Name), as on every page of the site.
+// One account covers every tool, so emails name the church, not a tool.
+async function siteName() {
+  try {
+    const settings = await Setting.findById(SINGLETON_ID).select('siteName').lean();
+    return settings?.siteName || FALLBACK_SITE_NAME;
+  } catch {
+    return FALLBACK_SITE_NAME;
+  }
+}
+
 function button(url, label) {
   return `<p><a href="${url}" style="display:inline-block;padding:10px 22px;background:#aa3bff;color:#fff;text-decoration:none;border-radius:6px;font-family:sans-serif;">${label}</a></p>
     <p style="font-family:sans-serif;font-size:0.85em;color:#666;">Or copy this link into your browser:<br>${url}</p>`;
 }
 
-export function sendVerificationEmail(to, firstName, token) {
+export async function sendVerificationEmail(to, firstName, token) {
   const url = `${process.env.BACKEND_PUBLIC_URL}/api/auth/verify-email?token=${encodeURIComponent(token)}`;
+  const name = await siteName();
   return sendMail({
     to,
-    subject: 'Verify your email - Church Directory',
+    subject: `Verify your email - ${name}`,
     html: `
       <p style="font-family:sans-serif;">Hi ${firstName},</p>
-      <p style="font-family:sans-serif;">Thanks for requesting an account on the Church Directory. Please confirm your email address to continue:</p>
+      <p style="font-family:sans-serif;">Thanks for requesting a ${escapeHtml(name)} member account. Please confirm your email address to continue:</p>
       ${button(url, 'Verify Email')}
     `,
   });
 }
 
-export function sendApprovalEmail(to, firstName, token) {
+export async function sendApprovalEmail(to, firstName, token) {
   const url = `${process.env.FRONTEND_PUBLIC_URL}/?setPasswordToken=${encodeURIComponent(token)}`;
+  const name = await siteName();
   return sendMail({
     to,
-    subject: 'Your Church Directory account has been approved',
+    subject: `Your ${name} account has been approved`,
     html: `
       <p style="font-family:sans-serif;">Hi ${firstName},</p>
       <p style="font-family:sans-serif;">Your registration has been approved. Click below to set your password:</p>
@@ -69,25 +89,27 @@ export function sendApprovalEmail(to, firstName, token) {
   });
 }
 
-export function sendPasswordResetEmail(to, firstName, token, expiresInText) {
+export async function sendPasswordResetEmail(to, firstName, token, expiresInText) {
   const url = `${process.env.FRONTEND_PUBLIC_URL}/?setPasswordToken=${encodeURIComponent(token)}`;
+  const name = await siteName();
   return sendMail({
     to,
-    subject: 'Reset your Church Directory password',
+    subject: `Reset your ${name} password`,
     html: `
       <p style="font-family:sans-serif;">Hi${firstName ? ` ${firstName}` : ''},</p>
-      <p style="font-family:sans-serif;">We received a request to reset the password for your Church Directory account. Click below to choose a new password:</p>
+      <p style="font-family:sans-serif;">We received a request to reset the password for your ${escapeHtml(name)} account. Click below to choose a new password:</p>
       ${button(url, 'Reset Password')}
       <p style="font-family:sans-serif;font-size:0.85em;color:#666;">This link expires in ${expiresInText}. If you didn't request a password reset, you can ignore this email - your password won't change.</p>
     `,
   });
 }
 
-export function sendAdminNotificationEmail(to, registrant) {
+export async function sendAdminNotificationEmail(to, registrant) {
   const url = `${process.env.FRONTEND_PUBLIC_URL}/users`;
+  const name = await siteName();
   return sendMail({
     to,
-    subject: 'New registration awaiting approval - Church Directory',
+    subject: `New registration awaiting approval - ${name}`,
     html: `
       <p style="font-family:sans-serif;">A new user has verified their email and is awaiting approval:</p>
       <table style="font-family:sans-serif;border-collapse:collapse;">
@@ -100,13 +122,14 @@ export function sendAdminNotificationEmail(to, registrant) {
   });
 }
 
-export function sendDenialEmail(to, firstName) {
+export async function sendDenialEmail(to, firstName) {
+  const name = await siteName();
   return sendMail({
     to,
-    subject: 'Your Church Directory registration request',
+    subject: `Your ${name} registration request`,
     html: `
       <p style="font-family:sans-serif;">Hi ${firstName},</p>
-      <p style="font-family:sans-serif;">Your request for a Church Directory account was not approved.</p>
+      <p style="font-family:sans-serif;">Your request for a ${escapeHtml(name)} account was not approved.</p>
       <p style="font-family:sans-serif;">If you believe this was in error, please contact the Church Office.</p>
     `,
   });

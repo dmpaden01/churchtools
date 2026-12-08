@@ -1,0 +1,61 @@
+.permission-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.permission-group {
+  margin: 0;
+  padding: 10px 14px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.permission-group legend {
+  padding: 0 6px;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+.permission-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 6px 0;
+  cursor: pointer;
+}
+
+.permission-option input {
+  margin-top: 3px;
+  flex-shrink: 0;
+}
+
+.permission-option.is-locked {
+  cursor: default;
+}
+
+.permission-label {
+  display: block;
+  color: var(--text-h);
+  font-weight: 500;
+}
+
+.permission-description {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.permission-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.permission-badge.is-none {
+  background: rgba(107, 99, 117, 0.12);
+  color: var(--text);
+}

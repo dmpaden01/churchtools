@@ -2,6 +2,7 @@
 // admin account, since the in-app "create user" flow requires already being signed
 // in as an admin. Usage:
 //   node scripts/createUser.js <username> <password> [admin|user]
+// admin = global admin; user = Directory: view.
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
@@ -34,7 +35,8 @@ async function main() {
   }
 
   const passwordHash = await bcrypt.hash(password, 12);
-  await User.create({ username: normalizedUsername, passwordHash, role });
+  const permissions = role === 'admin' ? ['admin'] : ['directory.view'];
+  await User.create({ username: normalizedUsername, passwordHash, permissions });
   console.log(`Created ${role} user "${normalizedUsername}".`);
   await mongoose.disconnect();
 }

@@ -12,7 +12,9 @@ const userSchema = new Schema(
   {
     username: { type: String, required: true, unique: true, trim: true, lowercase: true },
     passwordHash: { type: String },
-    role: { type: String, enum: ['admin', 'user'], required: true, default: 'user' },
+    // Permission keys (see core/permissions.js), e.g. ['admin'] or
+    // ['directory.view']. Empty = can sign in but use no tools.
+    permissions: { type: [String], default: [] },
     firstName: { type: String, trim: true },
     lastName: { type: String, trim: true },
     status: { type: String, enum: STATUSES, required: true, default: 'active' },
@@ -23,8 +25,8 @@ const userSchema = new Schema(
     // When the last password reset email went out - throttles the public
     // "forgot password" form so it can't be used to flood someone's inbox.
     passwordResetSentAt: { type: Date },
-    // Admins can opt out of "new registration awaiting approval" emails; new
-    // admins default to receiving them.
+    // Global admins can opt out of "new registration awaiting approval"
+    // emails; new admins default to receiving them.
     receiveAdminNotifications: { type: Boolean, default: true },
   },
   { timestamps: true },

@@ -1,6 +1,7 @@
 const BASE_URL = '/api/auth';
 
-// Returns the current user ({ username, role }) or null if not signed in.
+// Returns the current user ({ id, username, permissions, can, ... }) or null
+// if not signed in. `can` is every permission they effectively have.
 export async function getCurrentUser() {
   const res = await fetch(`${BASE_URL}/me`);
   if (res.status === 401) return null;

@@ -1,6 +1,7 @@
 import express from 'express';
 import Setting, { SINGLETON_ID } from '../../../core/models/Setting.js';
-import { requireAuth, requireRole } from '../../../core/middleware/auth.js';
+import { requireAuth, requirePermission } from '../../../core/middleware/auth.js';
+import { ADMIN } from '../../../core/permissions.js';
 import { geocodeStatus, syncGeocodes } from '../utils/geocoder.js';
 
 // Directory-owned settings, mounted under /api/settings alongside the core
@@ -22,9 +23,9 @@ async function mapsSettingsResponse() {
   };
 }
 
-// GET /api/settings/maps (admin only) - Family Map settings plus how far
+// GET /api/settings/maps (global admin only) - Family Map settings plus how far
 // geocoding of family addresses has gotten.
-router.get('/maps', requireAuth, requireRole('admin'), async (req, res) => {
+router.get('/maps', requireAuth, requirePermission(ADMIN), async (req, res) => {
   try {
     res.json(await mapsSettingsResponse());
   } catch (err) {
@@ -32,11 +33,11 @@ router.get('/maps', requireAuth, requireRole('admin'), async (req, res) => {
   }
 });
 
-// PUT /api/settings/maps (admin only). Key fields: a non-empty string
+// PUT /api/settings/maps (global admin only). Key fields: a non-empty string
 // replaces the key, null removes it, and blank/missing leaves it unchanged.
 // googleMapId: blank clears it. Starts geocoding any not-yet-located
 // addresses right away in case a key was added or replaced.
-router.put('/maps', requireAuth, requireRole('admin'), async (req, res) => {
+router.put('/maps', requireAuth, requirePermission(ADMIN), async (req, res) => {
   try {
     const $set = {};
     const $unset = {};

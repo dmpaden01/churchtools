@@ -228,6 +228,15 @@
   max-width: 280px;
 }
 
+/* The name/email inputs stay narrow; the permission boxes need more room. */
+.edit-user-form:has(.permission-picker) {
+  max-width: 520px;
+}
+
+.edit-user-form:has(.permission-picker) input[type="text"] {
+  max-width: 280px;
+}
+
 .edit-user-panel .reset-password-form {
   padding-top: 12px;
   border-top: 1px dashed var(--border);
@@ -273,4 +282,14 @@
   cursor: pointer;
   background: var(--bg);
   color: var(--text-h);
+}
+
+.user-list-row.is-clickable {
+  cursor: pointer;
+}
+
+.pending-approval-hint {
+  color: var(--text);
+  font-size: 0.9rem;
+  margin: 0 0 12px;
 }

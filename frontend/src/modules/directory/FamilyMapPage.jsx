@@ -44,7 +44,7 @@ function infoContent(group, onOpenFamily) {
 // geocoded and cached server-side (see backend/utils/geocoder.js), so opening
 // this page never triggers a geocoding request from the browser.
 export default function FamilyMapPage() {
-  const { isAdmin } = useOutletContext();
+  const { isGlobalAdmin } = useOutletContext();
   const navigate = useNavigate();
   const containerRef = useRef(null);
 
@@ -131,7 +131,7 @@ export default function FamilyMapPage() {
       {status === 'error' && <div className="form-error">{error}</div>}
       {status === 'unconfigured' && (
         <p className="family-search-status">
-          {isAdmin
+          {isGlobalAdmin
             ? 'The Family Map needs a Google Maps API key - add one on the Settings tab.'
             : "The Family Map hasn't been set up yet."}
         </p>

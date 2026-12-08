@@ -1,23 +1,49 @@
 import jwt from 'jsonwebtoken';
+import User from '../models/User.js';
+import { effectivePermissions } from '../permissions.js';
 
 export const AUTH_COOKIE = 'directory_token';
 
-export function requireAuth(req, res, next) {
+// The cookie only proves who you are; what you may do is read from the
+// database on every request, so permission changes (or a deleted/blocked
+// account) take effect immediately rather than when the 7-day token expires.
+export async function requireAuth(req, res, next) {
   const token = req.cookies?.[AUTH_COOKIE];
   if (!token) return res.status(401).json({ error: 'Not signed in.' });
 
+  let payload;
   try {
-    const payload = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = { id: payload.sub, username: payload.username, role: payload.role };
-    next();
+    payload = jwt.verify(token, process.env.JWT_SECRET);
   } catch {
-    res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
+    return res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
+  }
+
+  try {
+    const user = await User.findById(payload.sub).select('username permissions status').lean();
+    // Older accounts (e.g. the original seeded admin) have no status stored;
+    // like the schema default, missing means active.
+    if (!user || (user.status ?? 'active') !== 'active') {
+      return res.status(401).json({ error: 'Your session has expired. Please sign in again.' });
+    }
+    req.user = {
+      id: user._id.toString(),
+      username: user.username,
+      permissions: effectivePermissions(user.permissions),
+    };
+    next();
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 }
 
-export function requireRole(...roles) {
+export function hasPermission(req, key) {
+  return Boolean(req.user?.permissions.includes(key));
+}
+
+// Use after requireAuth.
+export function requirePermission(key) {
   return (req, res, next) => {
-    if (!req.user || !roles.includes(req.user.role)) {
+    if (!hasPermission(req, key)) {
       return res.status(403).json({ error: 'You do not have permission to do that.' });
     }
     next();

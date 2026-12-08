@@ -15,7 +15,8 @@ export default function AppLayout() {
   const { user, onLoggedOut } = useOutletContext();
   const navigate = useNavigate();
   const { pathname } = useLocation();
-  const isAdmin = user.role === 'admin';
+  // Global admin: Users and Settings, and everything in every tool.
+  const isAdmin = user.can.includes('admin');
 
   const available = modules.filter((mod) => mod.canAccess(user));
   const current = available.find((mod) => inModule(mod, pathname));
