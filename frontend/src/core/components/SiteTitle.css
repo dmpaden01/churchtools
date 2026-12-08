@@ -1,0 +1,53 @@
+h1.site-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4em;
+  margin: 32px 0 10px;
+  font-family: 'Lato', var(--heading);
+  font-size: 40px;
+  letter-spacing: -0.5px;
+  text-align: left;
+}
+
+.site-title-logo {
+  height: 1.9em;
+  width: auto;
+  flex-shrink: 0;
+}
+
+.site-title-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.site-title-name {
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.site-title-tool {
+  font-size: 0.55em;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+@media (max-width: 640px) {
+  h1.site-title {
+    font-size: 22px;
+    letter-spacing: 0;
+    margin-top: 20px;
+  }
+
+  .site-title-tool {
+    font-size: 0.7em;
+  }
+}
+
+/* Sign-in card: smaller at every width. */
+h1.site-title.site-title--compact {
+  font-size: 1.5rem;
+  margin: 0;
+}

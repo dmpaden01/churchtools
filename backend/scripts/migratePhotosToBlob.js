@@ -6,7 +6,7 @@ import 'dotenv/config';
 import fs from 'fs';
 import path from 'path';
 import mongoose from 'mongoose';
-import Family from '../models/Family.js';
+import Family from '../modules/directory/models/Family.js';
 
 function contentTypeFor(filePath) {
   const ext = path.extname(filePath).toLowerCase();

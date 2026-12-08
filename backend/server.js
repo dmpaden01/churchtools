@@ -1,17 +1,12 @@
-import './utils/domPolyfill.js';
 import express from 'express';
 import mongoose from 'mongoose';
 import dotenv from 'dotenv';
 import cookieParser from 'cookie-parser';
-import familiesRouter from './routes/families.js';
-import wallRouter from './routes/wall.js';
-import authRouter from './routes/auth.js';
-import usersRouter from './routes/users.js';
-import settingsRouter from './routes/settings.js';
-import mapRouter from './routes/map.js';
-import { requireAuth } from './middleware/auth.js';
-import { seedAdminUser } from './utils/seedAdmin.js';
-import { startGeocodeSchedule } from './utils/geocoder.js';
+import modules from './modules/index.js';
+import authRouter from './core/routes/auth.js';
+import usersRouter from './core/routes/users.js';
+import settingsRouter from './core/routes/settings.js';
+import { seedAdminUser } from './core/utils/seedAdmin.js';
 
 dotenv.config();
 
@@ -27,7 +22,7 @@ mongoose.connect(process.env.MONGO_URI)
   .then(async () => {
     console.log('🍃 MongoDB Connected Successfully');
     await seedAdminUser();
-    startGeocodeSchedule();
+    for (const mod of modules) await mod.onDatabaseReady?.();
   })
   .catch((err) => console.error('❌ MongoDB Connection Error:', err));
 
@@ -36,19 +31,14 @@ app.get('/api/test', (req, res) => {
   res.json({ message: "Hello from the Node.js backend!" });
 });
 
+// Core: sign-in, users and site settings, shared by every tool.
 app.use('/api/auth', authRouter);
 app.use('/api/users', usersRouter);
 // Not gated by requireAuth at the mount level - the favicon GET must be
 // public (needed before login); the write routes self-protect inside.
 app.use('/api/settings', settingsRouter);
-// Read access (search/view/photos) is open to any signed-in user; write routes
-// (create/update/delete/import) enforce admin themselves within familiesRouter.
-app.use('/api/families', requireAuth, familiesRouter);
-// Family Map data/config for any signed-in user (see utils/geocoder.js).
-app.use('/api/map', requireAuth, mapRouter);
-// Public read-only wall kiosk display - gated by a shared key (see
-// middleware/auth.js requireWallKey) instead of a signed-in user.
-app.use('/api/wall', wallRouter);
+
+for (const mod of modules) mod.registerRoutes(app);
 
 app.listen(PORT, () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);

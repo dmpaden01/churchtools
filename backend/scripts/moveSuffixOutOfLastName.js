@@ -7,7 +7,7 @@
 // matches the pattern below.
 import 'dotenv/config';
 import mongoose from 'mongoose';
-import Family from '../models/Family.js';
+import Family from '../modules/directory/models/Family.js';
 
 const SUFFIX_PATTERN = /,?\s*(Sr\.?|Jr\.?|II|III|IV)$/i;
 

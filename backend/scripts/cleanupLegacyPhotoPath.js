@@ -3,7 +3,7 @@
 // schema. Uses {strict: false} to force it through. Safe to re-run.
 import 'dotenv/config';
 import mongoose from 'mongoose';
-import Family from '../models/Family.js';
+import Family from '../modules/directory/models/Family.js';
 
 async function main() {
   await mongoose.connect(process.env.MONGO_URI);

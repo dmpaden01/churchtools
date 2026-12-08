@@ -1,0 +1,29 @@
+.landing-tools {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.landing-tools a {
+  display: block;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-h);
+  text-decoration: none;
+  font-size: 1.05rem;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.landing-tools a:hover,
+.landing-tools a:focus-visible {
+  background: var(--accent-bg);
+  border-color: var(--accent-border);
+}
+
+.landing-empty {
+  color: var(--text);
+}

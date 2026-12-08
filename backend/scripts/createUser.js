@@ -5,7 +5,7 @@
 import 'dotenv/config';
 import mongoose from 'mongoose';
 import bcrypt from 'bcryptjs';
-import User from '../models/User.js';
+import User from '../core/models/User.js';
 
 const [, , username, password, roleArg] = process.argv;
 const role = roleArg || 'admin';

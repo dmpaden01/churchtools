@@ -86,6 +86,7 @@ docker compose exec churchdirectory-backend node scripts/createUser.js <username
 Notes:
 - `backend/.env` (local dev) and the root `.env` (Docker Compose) are separate files with an overlapping but not identical set of variables - see the comments in `.env.example` for what's different (notably `MONGO_ROOT_USERNAME`/`MONGO_ROOT_PASSWORD` for bootstrapping the db container, and `COOKIE_SECURE` for HTTP-only deployments without TLS yet).
 - Auth cookies default to `Secure` (HTTPS-only) in production. If you don't have TLS in front of this yet, set `COOKIE_SECURE=false` in `.env` or login will silently never persist a session in the browser.
+- To share one sign-in across subdomains (e.g. `members.` and `directory.`), set `COOKIE_DOMAIN` to the parent domain (e.g. `.example.org`). Unset, the cookie only works on the exact hostname used.
 - The backend and db containers aren't published to the host by default (only reachable from the frontend container over the internal `churchdirectory-net` network) - only the frontend's port is exposed.
 
 ### Behind a reverse proxy (e.g. Nginx Proxy Manager)
@@ -97,6 +98,21 @@ Notes:
 3. Leave `COOKIE_SECURE=true` - the browser's connection to the proxy is real HTTPS even though the proxy talks to this app over plain HTTP internally, and that's what the cookie's `Secure` flag actually depends on.
 4. Set `BACKEND_PUBLIC_URL` and `FRONTEND_PUBLIC_URL` to the real public HTTPS domain configured in the proxy (both the same - see the "Public URLs" note above).
 5. The `HTTP_PORT` host publish in `docker-compose.yml` can be left in place (harmless fallback for direct access) or removed if you want the app reachable only through the proxy.
+
+## Layout: core + modules
+
+The app is one backend and one frontend that host several church tools ("modules"). Shared pieces live in `core/`; each tool lives in `modules/<name>/` and is listed in `modules/index.js`:
+
+- `backend/core/` - sign-in, users, site settings, mail, photo storage. `backend/modules/<name>/index.js` is the module's manifest: it mounts the module's API routes and runs any startup work.
+- `frontend/src/core/` - login, the shared header/nav layout, the landing page, and the Users/Settings/Account pages. `frontend/src/modules/<name>/index.jsx` is the module's manifest: name and landing-page tile, its nav tabs, routes, and any Settings page sections.
+
+URLs:
+
+- `/` - landing page listing the tools the user can use. On a `directory.*` hostname, `/` goes straight to `/directory` instead.
+- `/directory/...` - Church Directory (families, dates, map, PDF import). The old top-level paths (`/families/:id`, `/dates`, `/map`, `/import`) redirect there.
+- `/users`, `/settings`, `/account` - shared across tools.
+- `/wall?key=...` - the wall display (unchanged).
+- API paths are unchanged (`/api/families`, `/api/map`, `/api/wall`, `/api/settings/maps`, ...).
 
 ## Features
 

@@ -1,22 +1,19 @@
 import { useEffect, useState } from 'react';
-import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
-import LoginPage from './LoginPage';
-import SetPasswordPage from './SetPasswordPage';
-import WallPage from './WallPage';
-import DirectoryLayout from './DirectoryLayout';
-import FamilySearchRoute from './routes/FamilySearchRoute';
-import FamilyViewRoute from './routes/FamilyViewRoute';
-import FamilyFormRoute from './routes/FamilyFormRoute';
-import ImportRoute from './routes/ImportRoute';
-import ImportFormRoute from './routes/ImportFormRoute';
-import UsersRoute from './routes/UsersRoute';
-import SettingsRoute from './routes/SettingsRoute';
-import FamilyMapPage from './FamilyMapPage';
-import DatesPage from './DatesPage';
-import AccountRoute from './routes/AccountRoute';
-import Footer from './components/Footer';
-import { getCurrentUser } from './api/auth';
-import { applyDynamicFavicon } from './utils/applyFavicon';
+import {
+  BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useOutletContext, useSearchParams,
+} from 'react-router-dom';
+import LoginPage from './core/LoginPage';
+import SetPasswordPage from './core/SetPasswordPage';
+import AppLayout from './core/AppLayout';
+import LandingPage from './core/LandingPage';
+import UsersRoute from './core/routes/UsersRoute';
+import SettingsRoute from './core/routes/SettingsRoute';
+import AccountRoute from './core/routes/AccountRoute';
+import Footer from './core/components/Footer';
+import { getCurrentUser } from './core/api/auth';
+import { applyDynamicFavicon } from './core/utils/applyFavicon';
+import { isLegacyDirectoryHost } from './core/utils/legacyHost';
+import modules from './modules';
 import './App.css';
 
 function useSetPasswordToken() {
@@ -32,9 +29,10 @@ function useSetPasswordToken() {
 // password" flow if that token is in the URL, the login form if signed out,
 // and otherwise renders whatever route was actually requested via <Outlet/>
 // - so a deep link opened while logged out resolves to that same URL once
-// signed in, instead of always bouncing to the search page. The Footer lives
+// signed in, instead of always bouncing to the home page. The Footer lives
 // here (rather than in individual pages) since every one of these states
-// shows it - only /wall (handled above this, in App) doesn't.
+// shows it - only the public module routes like /wall (handled above this,
+// in App) don't.
 function AuthGate() {
   const [status, setStatus] = useState('loading');
   const [user, setUser] = useState(null);
@@ -80,6 +78,27 @@ function AuthGate() {
   );
 }
 
+// "/" once signed in: the landing page of tools, except on the legacy
+// directory.* hostname, which goes straight to the directory.
+function Home() {
+  const { user } = useOutletContext();
+  const [searchParams] = useSearchParams();
+
+  // Back-compat for admin-notification emails sent before routing switched
+  // from ?view=users to a real /users URL (see backend core/utils/mailer.js).
+  if (searchParams.get('view') === 'users') return <Navigate to="/users" replace />;
+  if (isLegacyDirectoryHost()) return <Navigate to="/directory" replace />;
+
+  return <LandingPage modules={modules.filter((mod) => mod.canAccess(user))} />;
+}
+
+// An old top-level path (e.g. /families/123) moved under a module's path:
+// keep the rest of the URL as-is.
+function LegacyRedirect({ base }) {
+  const { pathname, search, hash } = useLocation();
+  return <Navigate to={`${base}${pathname}${search}${hash}`} replace />;
+}
+
 function App() {
   useEffect(() => {
     applyDynamicFavicon();
@@ -88,20 +107,15 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Public, key-gated kiosk display - fills the whole window with no
-            header/nav/footer chrome and skips the normal cookie-auth flow entirely. */}
-        <Route path="/wall" element={<WallPage />} />
+        {modules.map((mod) => mod.publicRoutes)}
+        {modules.flatMap((mod) => (mod.legacyPaths || []).map((path) => (
+          <Route key={`${mod.id}:${path}`} path={path} element={<LegacyRedirect base={mod.path} />} />
+        )))}
 
         <Route element={<AuthGate />}>
-          <Route element={<DirectoryLayout />}>
-            <Route index element={<FamilySearchRoute />} />
-            <Route path="families/new" element={<FamilyFormRoute />} />
-            <Route path="families/:id" element={<FamilyViewRoute />} />
-            <Route path="families/:id/edit" element={<FamilyFormRoute />} />
-            <Route path="dates" element={<DatesPage />} />
-            <Route path="map" element={<FamilyMapPage />} />
-            <Route path="import" element={<ImportRoute />} />
-            <Route path="import/:draftKey" element={<ImportFormRoute />} />
+          <Route element={<AppLayout />}>
+            <Route index element={<Home />} />
+            {modules.map((mod) => mod.routes)}
             <Route path="users" element={<UsersRoute />} />
             <Route path="settings" element={<SettingsRoute />} />
             <Route path="account" element={<AccountRoute />} />

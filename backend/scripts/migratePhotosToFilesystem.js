@@ -4,9 +4,9 @@
 // bytes with `{ filename, contentType }`. Run once after deploying the filesystem photo
 // storage change. Safe to re-run - only touches photos still in the old {data, contentType} shape.
 import 'dotenv/config';
-import Family from '../models/Family.js';
-import Setting from '../models/Setting.js';
-import { savePhoto } from '../utils/photoStorage.js';
+import Family from '../modules/directory/models/Family.js';
+import Setting from '../core/models/Setting.js';
+import { savePhoto } from '../core/utils/photoStorage.js';
 import mongoose from 'mongoose';
 
 function isLegacyBlobPhoto(photo) {
