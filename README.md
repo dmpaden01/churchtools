@@ -114,6 +114,23 @@ URLs:
 - `/wall?key=...` - the wall display (unchanged).
 - API paths are unchanged (`/api/families`, `/api/map`, `/api/wall`, `/api/settings/maps`, ...).
 
+## Songs module
+
+The song library: each song has its PowerPoint slides (shown in the browser as pictures), an optional full score (PDF), lyrics, authors, copyright, CCLI number, key, first note and keywords. Permissions: **Songs: Slides builder** (browse, view, download), **Song leader** (also verify fields; edit lyrics, key, first note, keywords; report problems), **Song admin** (also add/delete songs, replace files, edit everything).
+
+- **Verification:** imported fields (title, song number, authors, copyright, lyrics, key, first note, CCLI) show amber until a song leader or admin clicks "Looks right" or edits them; each records who and when. The song list can filter to "Needs verification".
+- **Converter:** the `churchdirectory-converter` container (LibreOffice + Tesseract, `converter/`) renders slides to JPEGs and OCRs them, since the lyrics on the slides are pictures. It sits on an internal-only network with no internet access or credentials. Song files are stored on the `churchdirectory-songs` volume.
+- **Adding songs:** song admins use **Add Song** (upload `.ppt`/`.pptx`, plus an optional full score). The title comes from the file name; tick "in our song book" to take the song number from the slides.
+- **Bulk import** from the church's song folders (`Songs on PowerPoint` + `Sheet Music`), mounted read-only:
+
+  ```bash
+  docker compose run --rm --no-deps -v /path/to/songs:/import:ro churchdirectory-backend \
+    node modules/songs/scripts/importSongs.js /import --sample 10     # pilot: 10 songs across the folders
+  #   --pick "title|other"  specific files   --limit N   --concurrency N   --force (re-import)
+  ```
+
+  Only songs from the Songs of Faith & Praise folder get a song number (checked against `SFP index.xls`); numbers on other slides are ignored. Already-imported files are skipped, so it can be re-run. A report is saved under `import-reports/` on the songs volume.
+
 ## Features
 
 - Family/individual CRUD with dynamic spouse/child entries

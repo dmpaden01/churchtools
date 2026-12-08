@@ -19,7 +19,7 @@ export async function requireAuth(req, res, next) {
   }
 
   try {
-    const user = await User.findById(payload.sub).select('username permissions status').lean();
+    const user = await User.findById(payload.sub).select('username firstName lastName permissions status').lean();
     // Older accounts (e.g. the original seeded admin) have no status stored;
     // like the schema default, missing means active.
     if (!user || (user.status ?? 'active') !== 'active') {
@@ -28,6 +28,8 @@ export async function requireAuth(req, res, next) {
     req.user = {
       id: user._id.toString(),
       username: user.username,
+      // For "verified by ..." style records; falls back to the username.
+      name: [user.firstName, user.lastName].filter(Boolean).join(' ') || user.username,
       permissions: effectivePermissions(user.permissions),
     };
     next();
@@ -44,6 +46,16 @@ export function hasPermission(req, key) {
 export function requirePermission(key) {
   return (req, res, next) => {
     if (!hasPermission(req, key)) {
+      return res.status(403).json({ error: 'You do not have permission to do that.' });
+    }
+    next();
+  };
+}
+
+// Use after requireAuth: passes if the user has at least one of the keys.
+export function requireAnyPermission(keys) {
+  return (req, res, next) => {
+    if (!keys.some((key) => hasPermission(req, key))) {
       return res.status(403).json({ error: 'You do not have permission to do that.' });
     }
     next();

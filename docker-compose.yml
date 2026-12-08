@@ -47,8 +47,12 @@ services:
       # Family/individual/logo/favicon photos live on this volume instead of
       # in Mongo - see backend/utils/photoStorage.js.
       PHOTOS_DIR: /app/data/photos
+      # Song slide files, slide images and full scores (songs module).
+      SONGS_DIR: /app/data/songs
+      CONVERTER_URL: http://churchdirectory-converter:8080
     volumes:
       - churchdirectory-photos:/app/data/photos
+      - churchdirectory-songs:/app/data/songs
       # Read-only - lets utils/gitVersion.js report the branch/tag/commit
       # that's actually checked out on the host, with no extra deploy step.
       - ./.git:/app/.git:ro
@@ -57,6 +61,20 @@ services:
         condition: service_healthy
     networks:
       - churchdirectory-net
+      - churchdirectory-converter-net
+
+  # Turns uploaded PowerPoint files into slide images and OCR'd text for the
+  # songs module. Only on an internal network: no internet access, and it
+  # holds no credentials - the backend sends it files and gets results back.
+  churchdirectory-converter:
+    build:
+      context: ./converter
+    container_name: churchdirectory-converter
+    restart: unless-stopped
+    environment:
+      CONVERTER_WORKERS: ${CONVERTER_WORKERS:-6}
+    networks:
+      - churchdirectory-converter-net
 
   churchdirectory-frontend:
     build:
@@ -75,6 +93,9 @@ services:
       - npm-network
 
 networks:
+  churchdirectory-converter-net:
+    name: churchdirectory-converter-net
+    internal: true
   churchdirectory-net:
     name: churchdirectory-net
   # Shared network with your reverse proxy (e.g. Nginx Proxy Manager), so it
@@ -91,3 +112,5 @@ volumes:
     name: churchdirectory-db-data
   churchdirectory-photos:
     name: churchdirectory-photos
+  churchdirectory-songs:
+    name: churchdirectory-songs

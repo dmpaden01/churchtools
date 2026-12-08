@@ -1,0 +1,34 @@
+import { requireAuth } from '../../core/middleware/auth.js';
+import songsRouter from './routes/songs.js';
+
+// Songs: the song library (slides, full scores, lyrics, keys) - and later
+// song lists, pitch playback and usage statistics.
+export default {
+  id: 'songs',
+  name: 'Songs',
+
+  // Global admins have these too (see core/permissions.js). Not given to
+  // new registrations by default.
+  permissions: [
+    {
+      key: 'songs.slides',
+      label: 'Slides builder',
+      description: 'Browse songs, view slides and download slide files and full scores.',
+    },
+    {
+      key: 'songs.leader',
+      label: 'Song leader',
+      description: 'Everything a slides builder can do, plus verify song details and edit lyrics, keys, first notes and keywords.',
+    },
+    {
+      key: 'songs.admin',
+      label: 'Song admin',
+      description: 'Everything a song leader can do, plus add and delete songs, replace files and edit every field.',
+      implies: ['songs.leader'],
+    },
+  ],
+
+  registerRoutes(app) {
+    app.use('/api/songs', requireAuth, songsRouter);
+  },
+};

@@ -37,7 +37,7 @@ export default function AppLayout() {
   };
 
   const tabs = [
-    ...(navModule?.tabs ?? []),
+    ...(navModule?.tabs ?? []).filter((tab) => !tab.canSee || tab.canSee(user)),
     ...(isAdmin ? [{ label: 'Users', to: '/users' }, { label: 'Settings', to: '/settings' }] : []),
     { label: 'Account', to: '/account' },
   ];

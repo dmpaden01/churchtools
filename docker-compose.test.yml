@@ -48,9 +48,13 @@ services:
       # Family/individual photos live on this volume instead of in Mongo -
       # see backend/utils/photoStorage.js.
       PHOTOS_DIR: /app/data/photos
+      # Song slide files, slide images and full scores (songs module).
+      SONGS_DIR: /app/data/songs
+      CONVERTER_URL: http://churchdirectory-converter:8080
       WALL_API_KEY: ${WALL_API_KEY}
     volumes:
       - churchdirectory-photos-test:/app/data/photos
+      - churchdirectory-songs-test:/app/data/songs
       # Read-only - lets utils/gitVersion.js report the branch/tag/commit
       # that's actually checked out on the host, with no extra deploy step.
       - ./.git:/app/.git:ro
@@ -59,6 +63,20 @@ services:
         condition: service_healthy
     networks:
       - churchdirectory-net-test
+      - churchdirectory-converter-net-test
+
+  # Turns uploaded PowerPoint files into slide images and OCR'd text for the
+  # songs module. Only on an internal network: no internet access, and it
+  # holds no credentials - the backend sends it files and gets results back.
+  churchdirectory-converter:
+    build:
+      context: ./converter
+    container_name: churchdirectory-converter-test
+    restart: unless-stopped
+    environment:
+      CONVERTER_WORKERS: ${CONVERTER_WORKERS:-6}
+    networks:
+      - churchdirectory-converter-net-test
 
   churchdirectory-frontend:
     build:
@@ -74,6 +92,9 @@ services:
       - npm-network
 
 networks:
+  churchdirectory-converter-net-test:
+    name: churchdirectory-converter-net-test
+    internal: true
   churchdirectory-net-test:
     name: churchdirectory-net-test
   npm-network:
@@ -85,3 +106,5 @@ volumes:
     name: churchdirectory-db-data-test
   churchdirectory-photos-test:
     name: churchdirectory-photos-test
+  churchdirectory-songs-test:
+    name: churchdirectory-songs-test
