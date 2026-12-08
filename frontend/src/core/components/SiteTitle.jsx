@@ -4,8 +4,7 @@ import './SiteTitle.css';
 
 const FALLBACK_NAME = 'Our Church';
 
-// Subtitle where no one tool is open: the landing page, and sign-in outside
-// the legacy directory hostname.
+// Subtitle where no one tool is open: the list of tools, and sign-in.
 export const LANDING_SUBTITLE = 'Member Tools';
 
 // Page title used everywhere but the wall: logo, the church's name, and the

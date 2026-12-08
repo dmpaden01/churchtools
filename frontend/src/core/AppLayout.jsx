@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Outlet, useLocation, useNavigate, useOutletContext } from 'react-router-dom';
 import SiteTitle, { LANDING_SUBTITLE } from './components/SiteTitle';
 import { logout } from './api/auth';
-import { isLegacyDirectoryHost } from './utils/legacyHost';
 import modules from '../modules';
 import './AppLayout.css';
 
@@ -49,9 +48,9 @@ export default function AppLayout() {
     if (mod.Provider) content = <mod.Provider>{content}</mod.Provider>;
   }
 
-  // Back to the landing page of tools. Not offered where "/" just goes to the
-  // directory anyway (the legacy directory.* hostname) or when already there.
-  const showHome = pathname !== '/' && !isLegacyDirectoryHost();
+  // Back to the list of tools - only for users with more than one (with just
+  // one, "/" goes straight to it and the tool's own tabs cover the rest).
+  const showHome = pathname !== '/' && available.length > 1;
 
   const actions = (
     <div className="admin-actions">

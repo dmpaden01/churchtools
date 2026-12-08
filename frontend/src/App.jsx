@@ -12,7 +12,6 @@ import AccountRoute from './core/routes/AccountRoute';
 import Footer from './core/components/Footer';
 import { getCurrentUser } from './core/api/auth';
 import { applyDynamicFavicon } from './core/utils/applyFavicon';
-import { isLegacyDirectoryHost } from './core/utils/legacyHost';
 import modules from './modules';
 import './App.css';
 
@@ -78,8 +77,8 @@ function AuthGate() {
   );
 }
 
-// "/" once signed in: the landing page of tools, except on the legacy
-// directory.* hostname, which goes straight to the directory.
+// "/" once signed in: the list of tools the user can use - or, if they can
+// only use one, straight to that tool (a one-item list is just a detour).
 function Home() {
   const { user } = useOutletContext();
   const [searchParams] = useSearchParams();
@@ -87,9 +86,11 @@ function Home() {
   // Back-compat for admin-notification emails sent before routing switched
   // from ?view=users to a real /users URL (see backend core/utils/mailer.js).
   if (searchParams.get('view') === 'users') return <Navigate to="/users" replace />;
-  if (isLegacyDirectoryHost()) return <Navigate to="/directory" replace />;
 
-  return <LandingPage modules={modules.filter((mod) => mod.canAccess(user))} />;
+  const available = modules.filter((mod) => mod.canAccess(user));
+  if (available.length === 1) return <Navigate to={available[0].path} replace />;
+
+  return <LandingPage modules={available} />;
 }
 
 // An old top-level path (e.g. /families/123) moved under a module's path:

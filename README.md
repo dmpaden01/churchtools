@@ -108,7 +108,7 @@ The app is one backend and one frontend that host several church tools ("modules
 
 URLs:
 
-- `/` - landing page listing the tools the user can use. On a `directory.*` hostname, `/` goes straight to `/directory` instead.
+- `/` - list of the tools the user can use. A user with only one tool goes straight to it instead (and gets no home button), whatever hostname is used.
 - `/directory/...` - Church Directory (families, dates, map, PDF import). The old top-level paths (`/families/:id`, `/dates`, `/map`, `/import`) redirect there.
 - `/users`, `/settings`, `/account` - shared across tools.
 - `/wall?key=...` - the wall display (unchanged).

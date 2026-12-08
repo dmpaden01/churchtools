@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { login, requestPasswordReset } from './api/auth';
 import RegisterForm from './components/RegisterForm';
 import SiteTitle, { LANDING_SUBTITLE } from './components/SiteTitle';
-import { isLegacyDirectoryHost } from './utils/legacyHost';
 import './LoginPage.css';
 
 export default function LoginPage({ onLoggedIn }) {
@@ -55,7 +54,7 @@ export default function LoginPage({ onLoggedIn }) {
   return (
     <div className="login-page">
       <form className="login-card" onSubmit={handleSubmit}>
-        <SiteTitle compact tool={isLegacyDirectoryHost() ? 'Directory' : LANDING_SUBTITLE} />
+        <SiteTitle compact tool={LANDING_SUBTITLE} />
         <p className="login-subtitle">Sign in to continue</p>
 
         {error && <div className="form-error">{error}</div>}
