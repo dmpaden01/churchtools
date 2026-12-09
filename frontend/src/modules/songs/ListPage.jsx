@@ -6,6 +6,7 @@ import {
 import { getSong, fileUrl } from './api/songs';
 import SongPicker from './components/SongPicker';
 import StatusBadge from './components/StatusBadge';
+import useDragSort from './components/useDragSort';
 
 const formatWhen = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const keyLabel = (k) => (k ? (k.endsWith('m') ? `${k.slice(0, -1)} minor` : k) : null);
@@ -63,7 +64,6 @@ export default function ListPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
-  const [dragIndex, setDragIndex] = useState(null);
 
   const load = useCallback((data) => {
     setList(data);
@@ -75,6 +75,12 @@ export default function ListPage() {
     getServiceItems().then(setServiceItems).catch(() => {});
     listNames().then(setNames).catch(() => {});
   }, [id, load]);
+
+  const { listRef, handleProps, itemStyle, dragging } = useDragSort((from, to) => setDraft((d) => {
+    const items = [...d.items];
+    items.splice(to, 0, items.splice(from, 1)[0]);
+    return { ...d, items };
+  }));
 
   const dirty = Boolean(list && draft && JSON.stringify([draft.date, draft.name, draft.items.map((i) => [i.kind, i.song?._id, i.label, i.note])])
     !== JSON.stringify([list.date, list.name, list.items.map((i) => [i.kind, i.song?._id, i.label, i.note])]));
@@ -168,18 +174,14 @@ export default function ListPage() {
       {error && <div className="form-error">{error}</div>}
       {message && <div className="form-success">{message}</div>}
 
-      <ol className="list-items">
+      <ol className={`list-items${dragging !== null ? ' is-sorting' : ''}`} ref={listRef}>
         {draft.items.map((item, index) => (
           <li
             key={item._id}
-            className={`list-item is-${item.kind}${dragIndex === index ? ' is-dragging' : ''}`}
-            draggable
-            onDragStart={() => setDragIndex(index)}
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={() => { if (dragIndex !== null) move(dragIndex, index); setDragIndex(null); }}
-            onDragEnd={() => setDragIndex(null)}
+            className={`list-item is-${item.kind}${dragging === index ? ' is-dragging' : ''}`}
+            style={itemStyle(index)}
           >
-            <span className="list-item-handle" title="Drag to reorder" aria-hidden="true">⋮⋮</span>
+            <span className="list-item-handle" title="Drag to reorder" aria-hidden="true" {...handleProps(index)}>⋮⋮</span>
             <div className="list-item-main">
               <ItemTitle item={item} />
               {item.song && <SongDetails song={item.song} />}

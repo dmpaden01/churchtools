@@ -756,15 +756,30 @@
   background: var(--code-bg);
 }
 
-.list-item.is-dragging {
-  opacity: 0.4;
+.list-items.is-sorting .list-item {
+  transition: transform 0.15s;
 }
 
+.list-items.is-sorting .list-item.is-dragging {
+  transition: none;
+  box-shadow: var(--shadow);
+}
+
+/* Big enough to grab with a finger; touch-action: none so dragging it
+   doesn't scroll the page instead. */
 .list-item-handle {
   cursor: grab;
   color: var(--text);
   user-select: none;
-  padding-top: 2px;
+  touch-action: none;
+  padding: 6px 8px;
+  margin: -6px -4px -6px -8px;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.list-items.is-sorting .list-item-handle {
+  cursor: grabbing;
 }
 
 .list-items.is-readonly .list-item::before {
