@@ -13,7 +13,8 @@ function ListRows({ lists }) {
             <StatusBadge status={l.status} />
             <span className="list-index-meta">
               {l.songCount} song{l.songCount === 1 ? '' : 's'}
-              {l.updatedByName && ` · last changed by ${l.updatedByName}`}
+              {l.createdByName && ` · by ${l.mine ? 'you' : l.createdByName}`}
+              {l.updatedByName && l.updatedByName !== l.createdByName && ` · last changed by ${l.updatedByName}`}
             </span>
           </Link>
         </li>
@@ -29,14 +30,22 @@ export default function ListsPage() {
   const [error, setError] = useState(null);
   const [showAllPast, setShowAllPast] = useState(false);
   const flash = useLocation().state?.flash;
+  const [onlyMine, setOnlyMine] = useState(() => {
+    try { return localStorage.getItem('songs.listsOnlyMine') === 'true'; } catch { return false; }
+  });
+  const chooseMine = (value) => {
+    setOnlyMine(value);
+    try { localStorage.setItem('songs.listsOnlyMine', String(value)); } catch { /* not remembered */ }
+  };
 
   useEffect(() => {
     listLists().then(setLists).catch((err) => setError(err.message));
   }, []);
 
   const now = today();
-  const upcoming = (lists || []).filter((l) => l.date >= now).reverse();
-  const past = (lists || []).filter((l) => l.date < now);
+  const shown = (lists || []).filter((l) => !onlyMine || l.mine);
+  const upcoming = shown.filter((l) => l.date >= now).reverse();
+  const past = shown.filter((l) => l.date < now);
 
   return (
     <div className="lists-page">
@@ -44,6 +53,12 @@ export default function ListsPage() {
         <h2>Song lists</h2>
         {meta.canVerify && <Link to="/songs/lists/new" className="primary-btn">+ New list</Link>}
       </div>
+      {meta.canVerify && (
+        <div className="songs-sort lists-filter" role="group" aria-label="Show">
+          <button type="button" className={onlyMine ? '' : 'active'} onClick={() => chooseMine(false)}>All lists</button>
+          <button type="button" className={onlyMine ? 'active' : ''} onClick={() => chooseMine(true)}>My lists</button>
+        </div>
+      )}
       {flash && <div className="form-success">{flash}</div>}
       {error && <div className="form-error">{error}</div>}
       {!lists && !error && <p className="family-search-status">Loading...</p>}

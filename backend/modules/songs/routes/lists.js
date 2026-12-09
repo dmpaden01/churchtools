@@ -35,19 +35,33 @@ function status(list) {
     ? 'published' : 'changed';
 }
 
+// Someone else's draft is "not found" to a song leader, so its existence
+// isn't revealed either.
 async function findList(req, res) {
-  if (!mongoose.isValidObjectId(req.params.id)) {
+  const list = mongoose.isValidObjectId(req.params.id) ? await SongList.findById(req.params.id) : null;
+  if (!list || !canSee(req, list)) {
     res.status(404).json({ error: 'List not found' });
     return null;
   }
-  const list = await SongList.findById(req.params.id);
-  if (!list) res.status(404).json({ error: 'List not found' });
   return list;
 }
 
+const isMine = (req, list) => String(list.createdBy) === req.user.id;
+
+// Drafts are private: song leaders see their own drafts plus everyone's
+// published lists; song admins see everything (to tidy up); slides builders
+// only published lists (and only the published version).
+function visibleTo(req) {
+  if (isSongAdmin(req)) return {};
+  if (canLead(req)) return { $or: [{ createdBy: req.user.id }, { 'published.at': { $exists: true } }] };
+  return { 'published.at': { $exists: true } };
+}
+
+const canSee = (req, list) => isSongAdmin(req) || Boolean(list.published?.at) || (canLead(req) && isMine(req, list));
+
 const canDelete = (req, list) => (list.published?.at
   ? isSongAdmin(req)
-  : isSongAdmin(req) || (canLead(req) && String(list.createdBy) === req.user.id));
+  : isSongAdmin(req) || (canLead(req) && isMine(req, list)));
 
 // Full list for the page: leaders get the working copy; slides builders
 // only ever see what was published.
@@ -72,6 +86,7 @@ async function present(req, list) {
     })),
     published: list.published?.at ? { at: list.published.at, byName: list.published.byName } : null,
     createdByName: list.createdByName,
+    mine: isMine(req, list),
     updatedByName: list.updatedByName,
     updatedAt: list.updatedAt,
     canEdit: leader,
@@ -82,7 +97,7 @@ async function present(req, list) {
 // GET /api/song-lists - newest first. Slides builders see published lists only.
 router.get('/', async (req, res) => {
   const leader = canLead(req);
-  const lists = await SongList.find(leader ? {} : { 'published.at': { $exists: true } }).sort({ date: -1, createdAt: -1 }).lean();
+  const lists = await SongList.find(visibleTo(req)).sort({ date: -1, createdAt: -1 }).lean();
   res.json(lists.map((l) => {
     const items = leader ? l.items : l.published.items;
     return {
@@ -91,6 +106,8 @@ router.get('/', async (req, res) => {
       name: leader ? l.name : l.published.name,
       status: status(l),
       songCount: items.filter((i) => i.kind === 'song').length,
+      createdByName: l.createdByName,
+      mine: isMine(req, l),
       updatedByName: l.updatedByName,
       updatedAt: l.updatedAt,
       publishedAt: l.published?.at,
@@ -107,7 +124,6 @@ router.get('/names', async (req, res) => {
 router.get('/:id', async (req, res) => {
   const list = await findList(req, res);
   if (!list) return;
-  if (!canLead(req) && !list.published?.at) return res.status(404).json({ error: 'List not found' });
   res.json(await present(req, list));
 });
 
