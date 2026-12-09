@@ -30,10 +30,11 @@ function getTransporter() {
   return transporter;
 }
 
-function sendMail({ to, subject, html }) {
+function sendMail({ to, bcc, subject, html }) {
   return getTransporter().sendMail({
     from: process.env.EMAIL_FROM || process.env.SMTP_USER,
     to,
+    bcc,
     subject,
     html,
   });
@@ -41,13 +42,32 @@ function sendMail({ to, subject, html }) {
 
 const FALLBACK_SITE_NAME = 'Our Church';
 
-const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ({
+// For modules' own emails (e.g. a published song list). On the test stack
+// (EMAIL_TEST_MODE=true, whose users are a copy of the real ones) the email
+// goes only to `testRecipient` - whoever caused it - marked as a test and
+// listing who it would have gone to. Returns the addresses actually used.
+export async function sendEmail({ to, subject, html, testRecipient }) {
+  const recipients = [...new Set(to)].filter(Boolean);
+  if (process.env.EMAIL_TEST_MODE === 'true') {
+    if (!testRecipient) return [];
+    const note = `<p style="font-family:sans-serif;background:#fef3c7;padding:8px 12px;border-radius:6px;">`
+      + `TEST SITE: this email went only to you. On the real site it would go to: ${escapeHtml(recipients.join(', ') || '(nobody)')}</p>`;
+    await sendMail({ to: testRecipient, subject: `[TEST] ${subject}`, html: note + html });
+    return [testRecipient];
+  }
+  if (!recipients.length) return [];
+  // One message, recipients hidden from each other.
+  await sendMail({ to: process.env.EMAIL_FROM || process.env.SMTP_USER, bcc: recipients, subject, html });
+  return recipients;
+}
+
+export const escapeHtml = (text) => text.replace(/[&<>"']/g, (c) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
 }[c]));
 
 // The church's name (Settings > Church Name), as on every page of the site.
 // One account covers every tool, so emails name the church, not a tool.
-async function siteName() {
+export async function siteName() {
   try {
     const settings = await Setting.findById(SINGLETON_ID).select('siteName').lean();
     return settings?.siteName || FALLBACK_SITE_NAME;
@@ -56,7 +76,7 @@ async function siteName() {
   }
 }
 
-function button(url, label) {
+export function button(url, label) {
   return `<p><a href="${url}" style="display:inline-block;padding:10px 22px;background:#aa3bff;color:#fff;text-decoration:none;border-radius:6px;font-family:sans-serif;">${label}</a></p>
     <p style="font-family:sans-serif;font-size:0.85em;color:#666;">Or copy this link into your browser:<br>${url}</p>`;
 }

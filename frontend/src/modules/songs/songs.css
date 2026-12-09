@@ -624,3 +624,342 @@
   padding-top: 12px;
   margin-top: 24px;
 }
+
+/* Song lists */
+.songs-add {
+  white-space: nowrap;
+}
+
+.lists-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.lists-page h3 {
+  margin: 18px 0 8px;
+}
+
+.new-list-form,
+.list-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  align-items: flex-end;
+  margin: 10px 0;
+}
+
+.new-list-form label,
+.list-head label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text-h);
+}
+
+.new-list-form input,
+.list-head input,
+.list-item-note-input,
+.picker-head input,
+.picker-controls select,
+.setup-page input {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  background: var(--bg);
+  color: var(--text-h);
+}
+
+.list-index {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.list-index-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.list-index-row:hover {
+  background: var(--accent-bg);
+}
+
+.list-index-title {
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.list-index-meta {
+  font-size: 0.85rem;
+  flex-basis: 100%;
+}
+
+.list-status {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 2px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.list-status.is-draft {
+  background: rgba(107, 99, 117, 0.12);
+  color: var(--text);
+}
+
+.list-status.is-published {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.list-status.is-changed {
+  background: var(--amber-bg);
+  color: var(--amber);
+}
+
+.list-items {
+  list-style: none;
+  margin: 12px 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  counter-reset: item;
+}
+
+.list-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  counter-increment: item;
+}
+
+.list-item.is-item {
+  background: var(--code-bg);
+}
+
+.list-item.is-dragging {
+  opacity: 0.4;
+}
+
+.list-item-handle {
+  cursor: grab;
+  color: var(--text);
+  user-select: none;
+  padding-top: 2px;
+}
+
+.list-items.is-readonly .list-item::before {
+  content: counter(item) '.';
+  color: var(--text);
+  min-width: 1.5em;
+}
+
+.list-item-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.list-item-song {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  color: var(--text-h);
+  font-weight: 600;
+}
+
+.list-item-song a {
+  color: inherit;
+}
+
+.list-item-number {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.list-item-label {
+  font-style: italic;
+  color: var(--text-h);
+}
+
+.list-item-details {
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.list-item-note {
+  font-size: 0.9rem;
+  color: var(--text);
+}
+
+.list-item-note-input {
+  font-size: 0.9rem;
+  padding: 5px 8px;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.list-item-controls {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.list-item-controls button {
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text-h);
+  border-radius: 6px;
+  width: 30px;
+  height: 30px;
+  cursor: pointer;
+}
+
+.list-item-controls button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.list-add,
+.list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 12px 0;
+}
+
+.list-actions {
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.list-delete {
+  margin-left: auto;
+  border: 1px solid rgba(220, 38, 38, 0.5);
+  background: var(--bg);
+  color: #dc2626;
+  border-radius: 6px;
+  padding: 8px 14px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+/* Song picker pop-up */
+.picker-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(0, 0, 0, 0.45);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 4vh 12px;
+}
+
+.picker {
+  background: var(--bg);
+  border-radius: 10px;
+  width: 100%;
+  max-width: 640px;
+  max-height: 92vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--shadow);
+}
+
+.picker-head,
+.picker-controls {
+  display: flex;
+  gap: 8px;
+  padding: 12px 12px 0;
+}
+
+.picker-head input {
+  flex: 1;
+  min-width: 0;
+  font-size: 1rem;
+}
+
+.picker-results {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0 12px 12px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.picker-row {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  width: 100%;
+  text-align: left;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  cursor: pointer;
+  font: inherit;
+  color: var(--text);
+}
+
+.picker-row:hover {
+  background: var(--accent-bg);
+}
+
+/* Setup */
+.setup-list {
+  list-style: none;
+  margin: 0 0 10px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-width: 560px;
+}
+
+.setup-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.setup-list li > :first-child {
+  flex: 1;
+}
+
+.setup-actions {
+  display: flex;
+  gap: 4px;
+}
+
+.danger-link {
+  color: #dc2626;
+}

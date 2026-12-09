@@ -12,6 +12,7 @@ import {
   saveSlides, saveScore, deleteSlideFiles, deleteScoreFile, deleteAllSongFiles, songFilePath, imageName,
 } from '../utils/songFiles.js';
 import { convertToPdf } from '../utils/converter.js';
+import { getServiceItems, setServiceItems } from '../models/SongsConfig.js';
 
 const router = express.Router();
 
@@ -80,9 +81,47 @@ router.get('/meta', (req, res) => {
 });
 
 // GET /api/songs/keywords - every keyword in use, for suggestions.
+// ?counts=1 -> [{ keyword, count }] for the setup page.
 router.get('/keywords', async (req, res) => {
+  if (req.query.counts) {
+    const rows = await Song.aggregate([{ $unwind: '$keywords' }, { $group: { _id: '$keywords', count: { $sum: 1 } } }]);
+    return res.json(rows.map((r) => ({ keyword: r._id, count: r.count })).sort((a, b) => a.keyword.localeCompare(b.keyword)));
+  }
   const keywords = await Song.distinct('keywords');
   res.json(keywords.filter(Boolean).sort((a, b) => a.localeCompare(b)));
+});
+
+// POST /api/songs/keywords/rename { from, to } (song admins) - renames a
+// keyword on every song; renaming onto an existing keyword merges them.
+router.post('/keywords/rename', requirePermission('songs.admin'), async (req, res) => {
+  const from = String(req.body.from || '').trim();
+  const to = String(req.body.to || '').trim();
+  if (!from || !to) return res.status(400).json({ error: 'Give the keyword and its new name.' });
+  if (from === to) return res.json({ changed: 0 });
+  const songs = await Song.find({ keywords: from }).select('_id');
+  const ids = songs.map((s) => s._id);
+  await Song.updateMany({ _id: { $in: ids } }, { $addToSet: { keywords: to } });
+  await Song.updateMany({ _id: { $in: ids } }, { $pull: { keywords: from } });
+  res.json({ changed: ids.length });
+});
+
+// DELETE /api/songs/keywords/:keyword (song admins) - removes it everywhere.
+router.delete('/keywords/:keyword', requirePermission('songs.admin'), async (req, res) => {
+  const result = await Song.updateMany({ keywords: req.params.keyword }, { $pull: { keywords: req.params.keyword } });
+  res.json({ changed: result.modifiedCount });
+});
+
+// GET /api/songs/service-items - the non-song entries lists can include.
+router.get('/service-items', async (req, res) => {
+  res.json(await getServiceItems());
+});
+
+// PUT /api/songs/service-items { items } (song admins)
+router.put('/service-items', requirePermission('songs.admin'), async (req, res) => {
+  if (!Array.isArray(req.body.items)) return res.status(400).json({ error: 'items must be a list.' });
+  const items = [...new Set(req.body.items.map((i) => String(i).trim()).filter(Boolean))];
+  await setServiceItems(items);
+  res.json(items);
 });
 
 // GET /api/songs?q=&filter=all|book|notbook|unverified|flagged&keyword=
@@ -92,8 +131,12 @@ router.get('/', async (req, res) => {
   try {
     const q = (req.query.q || '').trim();
     const query = {};
+    // Words in order, ignoring punctuation between them, so "holy holy"
+    // finds "Holy, Holy, Holy" and "o worship" finds "O, Worship...".
+    const words = q.toLowerCase().match(/[a-z0-9']+/g) || [];
+    const wordPattern = words.length ? new RegExp(`\\b${words.map(escapeRegex).join("[^a-z0-9']+")}`, 'i') : null;
     if (q) {
-      const word = new RegExp(`\\b${escapeRegex(q)}`, 'i');
+      const word = wordPattern || new RegExp(escapeRegex(q), 'i');
       const or = [{ title: word }, { alternateTitles: word }, { lyrics: word }];
       if (/^\d{1,4}$/.test(q)) or.push({ songNumber: Number(q) });
       query.$or = or;
@@ -108,11 +151,20 @@ router.get('/', async (req, res) => {
     const songs = await Song.find(query)
       .select(`title alternateTitles songNumber firstLine source keywords unverifiedCount flags${q ? ' lyrics' : ''}`)
       .lean();
-    const word = q && new RegExp(`\\b${escapeRegex(q)}`, 'i');
+    const word = q && (wordPattern || new RegExp(escapeRegex(q), 'i'));
     const items = songs.map((song) => {
       let snippet = null;
       if (word && !word.test(song.title) && !(song.alternateTitles || []).some((t) => word.test(t))) {
-        snippet = (song.lyrics || '').split('\n').find((line) => !line.startsWith('[') && word.test(line)) || null;
+        const lines = (song.lyrics || '').split('\n').filter((line) => line.trim() && !line.startsWith('['));
+        snippet = lines.find((line) => word.test(line)) || null;
+        // A phrase split across two lines: show both, joined with " / ".
+        if (!snippet) {
+          for (let i = 0; i < lines.length - 1 && !snippet; i++) {
+            const pair = `${lines[i]} / ${lines[i + 1]}`;
+            if (word.test(pair.replace(' / ', ' '))) snippet = pair;
+          }
+        }
+        if (!snippet && word.test(song.lyrics || '')) snippet = '(in the lyrics)';
       }
       return {
         _id: song._id,

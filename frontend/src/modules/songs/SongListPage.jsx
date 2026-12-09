@@ -79,7 +79,8 @@ export default function SongListPage() {
     } else {
       list.sort((a, b) => a.title.localeCompare(b.title, undefined, { numeric: true, sensitivity: 'base' }));
     }
-    return list;
+    // When searching, title matches come before lyrics-only matches.
+    return [...list.filter((s) => !s.snippet), ...list.filter((s) => s.snippet)];
   }, [data, sort]);
 
   const sharedTitles = useMemo(() => {
@@ -108,6 +109,7 @@ export default function SongListPage() {
             {keywords.map((k) => <option key={k} value={k}>{k}</option>)}
           </select>
         )}
+        {meta.canAdmin && <Link to="/songs/new" className="secondary-btn songs-add">+ Add song</Link>}
         <div className="songs-sort" role="group" aria-label="Sort by">
           <button type="button" className={sort === 'title' ? 'active' : ''} onClick={() => setParam('sort', 'title')}>A–Z</button>
           <button type="button" className={sort === 'number' ? 'active' : ''} onClick={() => setParam('sort', 'number')}>Number</button>

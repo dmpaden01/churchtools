@@ -51,6 +51,9 @@ services:
       # Song slide files, slide images and full scores (songs module).
       SONGS_DIR: /app/data/songs
       CONVERTER_URL: http://churchdirectory-converter:8080
+      # Test users are a copy of the real ones: module emails (e.g. published
+      # song lists) go only to whoever triggered them. See core/utils/mailer.js.
+      EMAIL_TEST_MODE: "true"
       WALL_API_KEY: ${WALL_API_KEY}
     volumes:
       - churchdirectory-photos-test:/app/data/photos
