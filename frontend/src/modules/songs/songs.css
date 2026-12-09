@@ -1088,14 +1088,40 @@ a.primary-btn {
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
 }
 
-.song-preview-lyrics {
-  margin-top: 12px;
+.preview-section {
+  margin-top: 10px;
 }
 
-.song-preview-lyrics summary {
+.preview-section > summary {
+  list-style: none;
   cursor: pointer;
-  font-weight: 600;
+  padding: 6px 0;
+}
+
+.preview-section > summary::-webkit-details-marker {
+  display: none;
+}
+
+.preview-section > summary h4 {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: var(--text-h);
+  font-size: 1rem;
+}
+
+/* Same arrow as the song page's Lyrics heading. */
+.preview-section > summary h4::before {
+  content: '';
+  border-style: solid;
+  border-width: 5px 0 5px 8px;
+  border-color: transparent transparent transparent currentColor;
+  transition: transform 0.15s;
+}
+
+.preview-section[open] > summary h4::before {
+  transform: rotate(90deg);
 }
 
 .picker-search {

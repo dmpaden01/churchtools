@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { getSong, slideImageUrls } from '../api/songs';
 import SlideViewer from './SlideViewer';
 import Lyrics from './Lyrics';
@@ -8,9 +9,29 @@ const keyLabel = (k) => (k.endsWith('m') ? `${k.slice(0, -1)} minor` : `${k} maj
 
 // Read-only look at a song (slides, lyrics, key) without leaving the list
 // being built. `onAdd` shows an "Add to list" button (from the song search).
+// Which sections are open, remembered per person on this device - e.g.
+// lyrics only as a foldback display, or slides only. Slides open by default.
+const DEFAULT_OPEN = { slides: true, lyrics: false };
+
+function usePreviewSections() {
+  const userId = useOutletContext()?.user?.id || 'anyone';
+  const storageKey = `songs.preview.${userId}`;
+  const [open, setOpen] = useState(() => {
+    try { return { ...DEFAULT_OPEN, ...JSON.parse(localStorage.getItem(storageKey) || '{}') }; } catch { return DEFAULT_OPEN; }
+  });
+  const toggle = (section, isOpen) => setOpen((prev) => {
+    if (prev[section] === isOpen) return prev;
+    const next = { ...prev, [section]: isOpen };
+    try { localStorage.setItem(storageKey, JSON.stringify(next)); } catch { /* not remembered */ }
+    return next;
+  });
+  return [open, toggle];
+}
+
 export default function SongPreview({ songId, onClose, onAdd, closeLabel = 'Close' }) {
   const [song, setSong] = useState(null);
   const [error, setError] = useState(null);
+  const [open, toggle] = usePreviewSections();
 
   useEffect(() => {
     getSong(songId).then(setSong).catch((err) => setError(err.message));
@@ -49,9 +70,12 @@ export default function SongPreview({ songId, onClose, onAdd, closeLabel = 'Clos
           {(song.key || song.firstNote) && (
             <div className="song-preview-pitch"><PitchButtons song={song} /></div>
           )}
-          <SlideViewer urls={slideImageUrls(song)} title={song.title} />
-          <details className="song-preview-lyrics">
-            <summary>Lyrics</summary>
+          <details className="preview-section" open={open.slides} onToggle={(e) => toggle('slides', e.currentTarget.open)}>
+            <summary><h4>Slides</h4></summary>
+            <SlideViewer urls={slideImageUrls(song)} title={song.title} />
+          </details>
+          <details className="preview-section" open={open.lyrics} onToggle={(e) => toggle('lyrics', e.currentTarget.open)}>
+            <summary><h4>Lyrics</h4></summary>
             <Lyrics lyrics={song.lyrics} />
           </details>
         </>
