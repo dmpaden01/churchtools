@@ -72,8 +72,8 @@ export default function PitchButtons({ song, only }) {
   const keyName = song.key?.endsWith('m') ? `${song.key.slice(0, -1)} minor` : `${song.key} major`;
   return (
     <span className="pitch-buttons">
-      {showKey && <HoldButton note={song.key} octave={song.pitchOctave} icon="♯♭" label={`the key note (${keyName})`} kind="key" />}
-      {showNote && <HoldButton note={song.firstNote} octave={song.pitchOctave} icon="♩" label={`the first note (${song.firstNote})`} kind="note" />}
+      {showKey && <HoldButton note={song.key} octave={song.keyOctave} icon="♯♭" label={`the key note (${keyName})`} kind="key" />}
+      {showNote && <HoldButton note={song.firstNote} octave={song.firstNoteOctave} icon="♩" label={`the first note (${song.firstNote})`} kind="note" />}
     </span>
   );
 }

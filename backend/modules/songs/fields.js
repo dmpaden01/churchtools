@@ -16,7 +16,7 @@ export const FIELD_LABELS = {
 };
 
 // Song leaders can edit these; song admins can edit everything.
-export const LEADER_FIELDS = ['lyrics', 'key', 'firstNote', 'pitchOctave', 'keywords'];
+export const LEADER_FIELDS = ['lyrics', 'key', 'keyOctave', 'firstNote', 'firstNoteOctave', 'keywords'];
 export const ADMIN_FIELDS = [
   'title', 'alternateTitles', 'songNumber', 'source', 'authors', 'copyright', 'ccliNumber', ...LEADER_FIELDS,
 ];
@@ -26,7 +26,8 @@ export const PUBLIC_DOMAIN = 'Public domain';
 
 const NOTE_NAMES = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
 export const FIRST_NOTES = NOTE_NAMES;
-// Which octave the pitch buttons play for a song: middle = from middle C up.
+// Which octave each pitch button plays (key note and first note are set
+// separately): middle = from middle C up, high = an octave above.
 export const PITCH_OCTAVES = ['middle', 'high'];
 export const KEYS = [...NOTE_NAMES, ...NOTE_NAMES.map((n) => `${n}m`)];
 

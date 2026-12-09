@@ -12,9 +12,10 @@ const formatDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: '
 
 function displayValue(field, song) {
   const value = song[field];
-  const high = song.pitchOctave === 'high' ? ' · high octave' : '';
-  if (field === 'key' && value) return `${value.endsWith('m') ? `${value.slice(0, -1)} minor` : `${value} major`}${high}`;
-  if (field === 'firstNote' && value) return `${value}${high}`;
+  if (field === 'key' && value) {
+    return `${value.endsWith('m') ? `${value.slice(0, -1)} minor` : `${value} major`}${song.keyOctave === 'high' ? ' · high octave' : ''}`;
+  }
+  if (field === 'firstNote' && value) return `${value}${song.firstNoteOctave === 'high' ? ' · high octave' : ''}`;
   if (value === null || value === undefined || value === '') return null;
   return String(value);
 }
@@ -132,8 +133,8 @@ export default function SongPage() {
 
   // Saves one field. Unchanged = "Looks right" (the server only marks a
   // field verified when its value changes).
-  // `extra`: fields saved along with this one (the pitch octave, with the
-  // key or first note).
+  // `extra`: fields saved along with this one (the key's / first note's
+  // octave).
   const saveField = async (field, value, extra = {}) => {
     const current = field === 'keywords' ? JSON.stringify(song.keywords || []) : String(song[field] ?? '');
     const next = field === 'keywords' ? JSON.stringify(value) : String(value ?? '');

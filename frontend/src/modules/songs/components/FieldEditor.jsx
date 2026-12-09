@@ -8,8 +8,9 @@ export default function FieldEditor({ field, song, meta, firstSlide, onSave, onC
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const pitchField = field === 'key' || field === 'firstNote';
-  const canOctave = pitchField && meta.editable.includes('pitchOctave');
-  const [octave, setOctave] = useState(song.pitchOctave || 'middle');
+  const octaveField = field === 'key' ? 'keyOctave' : 'firstNoteOctave';
+  const canOctave = pitchField && meta.editable.includes(octaveField);
+  const [octave, setOctave] = useState(song[octaveField] || 'middle');
 
   const save = async (e) => {
     e.preventDefault();
@@ -18,7 +19,7 @@ export default function FieldEditor({ field, song, meta, firstSlide, onSave, onC
     try {
       await onSave(
         field === 'songNumber' ? (value === '' ? null : Number(value)) : value,
-        canOctave ? { pitchOctave: octave } : {},
+        canOctave ? { [octaveField]: octave } : {},
       );
     } catch (err) {
       setError(err.message);
@@ -74,7 +75,7 @@ export default function FieldEditor({ field, song, meta, firstSlide, onSave, onC
       {field === 'lyrics' && <span className="field-hint">One section per block, headed like [Verse 1] or [Chorus].</span>}
       {canOctave && (
         <label className="field-editor-octave">
-          Octave the pitch buttons play
+          {field === 'key' ? 'Octave the key note plays in' : 'Octave the first note plays in'}
           <select value={octave} onChange={(e) => setOctave(e.target.value)}>
             <option value="middle">Middle (from middle C up)</option>
             <option value="high">High (an octave up)</option>

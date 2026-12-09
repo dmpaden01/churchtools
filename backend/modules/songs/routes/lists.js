@@ -14,7 +14,7 @@ const canLead = (req) => hasPermission(req, 'songs.leader');
 const isSongAdmin = (req) => hasPermission(req, 'songs.admin');
 
 // Song details a list shows next to each song.
-const SONG_FIELDS = 'title songNumber key firstNote pitchOctave files.slides files.score files.imagePrefix files.slideCount source';
+const SONG_FIELDS = 'title songNumber key keyOctave firstNote firstNoteOctave files.slides files.score files.imagePrefix files.slideCount source';
 
 // "2026-12-13" -> "12/13/26"
 export function shortDate(date) {

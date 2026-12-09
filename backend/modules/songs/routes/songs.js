@@ -318,7 +318,7 @@ function cleanValue(field, value) {
     if (!/^\d{1,9}$/.test(text)) throw new Error('A CCLI number is digits only (or choose Public domain).');
     return text;
   }
-  if (field === 'pitchOctave') {
+  if (field === 'keyOctave' || field === 'firstNoteOctave') {
     if (!PITCH_OCTAVES.includes(value)) throw new Error('Octave must be middle or high.');
     return value;
   }

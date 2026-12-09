@@ -57,8 +57,9 @@ const songSchema = new Schema(
     ccliNote: { type: String, default: '' },
     key: { type: String, default: '' },
     firstNote: { type: String, default: '' },
-    // Octave the pitch buttons play: middle (C4-B4) or high (C5-B5).
-    pitchOctave: { type: String, enum: ['middle', 'high'], default: 'middle' },
+    // Octave each pitch button plays: middle (C4-B4) or high (C5-B5).
+    keyOctave: { type: String, enum: ['middle', 'high'], default: 'middle' },
+    firstNoteOctave: { type: String, enum: ['middle', 'high'], default: 'middle' },
     keywords: { type: [String], default: [] },
 
     files: {
