@@ -39,7 +39,7 @@ const songSchema = new Schema(
     title: { type: String, required: true, trim: true },
     alternateTitles: { type: [String], default: [] },
     songNumber: { type: Number, min: 1, default: null },
-    source: { type: String, enum: Object.keys(SOURCES), default: 'other' },
+    source: { type: String, enum: Object.keys(SOURCES), default: 'contemporary' },
 
     // Sung order, one section per block: "[Verse 1]\nline\nline\n\n[Chorus]\n...".
     lyrics: { type: String, default: '' },

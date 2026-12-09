@@ -31,11 +31,11 @@ export const resolveFlag = (id, flagId) => request(`${BASE_URL}/${id}/flags/${fl
 export const deleteSong = (id) => request(`${BASE_URL}/${id}`, { method: 'DELETE' }, 'Failed to delete the song');
 export const removeScore = (id) => request(`${BASE_URL}/${id}/score`, { method: 'DELETE' }, 'Failed to remove the full score');
 
-function uploadForm({ slides, score, inBook }) {
+function uploadForm({ slides, score, source }) {
   const form = new FormData();
   if (slides) form.append('slides', slides);
   if (score) form.append('score', score);
-  if (inBook !== undefined) form.append('inBook', String(inBook));
+  if (source) form.append('source', source);
   return form;
 }
 

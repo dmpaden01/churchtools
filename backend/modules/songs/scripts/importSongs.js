@@ -173,7 +173,8 @@ async function fillScores(scores) {
   const none = [];
   for (const song of songs) {
     const fileTitle = titleFromFilename(path.basename(song.importInfo.sourcePath));
-    const { file, candidates } = findScore(fileTitle, scores[song.source] || [], [song.title]);
+    const list = song.source === 'contemporary' ? [...scores.contemporary, ...scores.other] : scores[song.source] || [];
+    const { file, candidates } = findScore(fileTitle, list, [song.title]);
     if (!file) {
       (candidates ? unsure : none).push(`  ${song.title} (${song.importInfo.sourcePath})${candidates ? `\n    could be: ${candidates.map((c) => path.basename(c)).join(' | ')}` : ''}`);
       continue;
@@ -247,7 +248,9 @@ async function importOne({ source, file }, ctx) {
   const flags = [];
   const buffer = await fs.readFile(file);
   const analyzed = await analyzeSlides(buffer, path.basename(file));
-  const song = new Song({ ...analyzed.fields, source });
+  // "Other Contemporary Hymns" (mostly Acappella arrangements) are filed as
+  // Contemporary; their full scores still live in their own folders.
+  const song = new Song({ ...analyzed.fields, source: source === 'other' ? 'contemporary' : source });
   song.createdByName = 'Import';
 
   if (source === 'sfp') {

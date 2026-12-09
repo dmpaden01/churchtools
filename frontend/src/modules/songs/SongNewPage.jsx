@@ -10,7 +10,7 @@ export default function SongNewPage() {
   const navigate = useNavigate();
   const [slides, setSlides] = useState(null);
   const [score, setScore] = useState(null);
-  const [inBook, setInBook] = useState(false);
+  const [source, setSource] = useState('contemporary');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
@@ -21,7 +21,7 @@ export default function SongNewPage() {
     setBusy(true);
     setError(null);
     try {
-      const song = await createSong({ slides, score, inBook });
+      const song = await createSong({ slides, score, source });
       navigate(`/songs/${song._id}`);
     } catch (err) {
       setError(err.message);
@@ -46,10 +46,15 @@ export default function SongNewPage() {
           <label htmlFor="score">Full score (.pdf / .ppt / .pptx, optional)</label>
           <input id="score" type="file" accept=".pdf,.ppt,.pptx" onChange={(e) => setScore(e.target.files[0] || null)} />
         </div>
-        <label className="checkbox-row">
-          <input type="checkbox" checked={inBook} onChange={(e) => setInBook(e.target.checked)} />
-          This song is in our song book (Songs of Faith &amp; Praise) - take the song number from the slides
-        </label>
+        <div className="field-group">
+          <label htmlFor="source">Collection</label>
+          <select id="source" value={source} onChange={(e) => setSource(e.target.value)}>
+            {Object.entries(meta.sources).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </select>
+          {source === 'sfp' && (
+            <span className="field-hint">The song number will be taken from the slides.</span>
+          )}
+        </div>
         <div className="form-actions">
           <button type="submit" className="primary-btn" disabled={busy || !slides}>
             {busy ? 'Converting - this can take a minute...' : 'Add song'}

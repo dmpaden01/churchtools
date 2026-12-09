@@ -27,9 +27,10 @@ export const KEYS = [...NOTE_NAMES, ...NOTE_NAMES.map((n) => `${n}m`)];
 
 // Where a song came from. Only Songs of Faith & Praise songs carry a song
 // number - numbers on other slides may not match the church's book.
+// Arrangements from other publishers are marked in the title instead, e.g.
+// "Oceans (Acappella)" - the plain titles are Taylor Publications' versions.
 export const SOURCES = {
   sfp: 'Songs of Faith & Praise',
-  traditional: 'Extended Traditional',
-  contemporary: 'Extended Contemporary',
-  other: 'Other',
+  traditional: 'Traditional',
+  contemporary: 'Contemporary',
 };

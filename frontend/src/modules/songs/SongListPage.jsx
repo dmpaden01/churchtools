@@ -3,7 +3,7 @@ import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { listSongs, getKeywords } from './api/songs';
 
 // Short collection names, shown only when two songs share a title.
-const SHORT_SOURCES = { sfp: 'Book', traditional: 'Traditional', contemporary: 'Contemporary', other: 'Other' };
+const SHORT_SOURCES = { sfp: 'Book', traditional: 'Traditional', contemporary: 'Contemporary' };
 const titleKey = (title) => title.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const FILTERS = [

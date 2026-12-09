@@ -167,18 +167,20 @@ router.get('/:id/files/:filename', async (req, res) => {
 });
 
 // POST /api/songs (song admins) - multipart: slides (required), score
-// (optional), inBook ("true" if it's a Songs of Faith & Praise song).
-// Creates the song from what's on the slides, every field unverified.
+// (optional), source (collection, default contemporary). Only a Songs of
+// Faith & Praise song takes its song number from the slides. Creates the
+// song from what's on the slides, every field unverified.
 router.post('/', requirePermission('songs.admin'), handleUpload, async (req, res) => {
   const slidesFile = req.files?.slides?.[0];
   if (!slidesFile) return res.status(400).json({ error: 'Choose the PowerPoint slides for the song.' });
   const scoreFile = req.files?.score?.[0];
-  const inBook = req.body.inBook === 'true';
+  const source = SOURCES[req.body.source] ? req.body.source : 'contemporary';
+  const inBook = source === 'sfp';
   const song = new Song({ title: 'Untitled' });
   try {
     const analyzed = await analyzeSlides(slidesFile.buffer, slidesFile.originalname);
     Object.assign(song, analyzed.fields);
-    song.source = inBook ? 'sfp' : 'other';
+    song.source = source;
     if (inBook) song.songNumber = analyzed.numberOnSlides;
     else song.verified.set('songNumber', { by: null, byName: 'Not in song book', at: new Date() });
     song.createdByName = req.user.name;
