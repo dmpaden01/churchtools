@@ -133,6 +133,15 @@ The song library: each song has its PowerPoint slides (shown in the browser as p
 
   Songs go into three collections: Songs of Faith & Praise, Traditional and Contemporary ("Other Contemporary Hymns" are filed as Contemporary). Only songs from the Songs of Faith & Praise folder get a song number (checked against `SFP index.xls`); numbers on other slides are ignored. Arrangements from publishers other than Taylor Publications are marked in the title, e.g. "Oceans (Acappella)". Already-imported files are skipped, so it can be re-run. A report is saved under `import-reports/` on the songs volume.
 
+## Backups
+
+`scripts/backup.sh` (or `scripts/backup.sh --test` for the test stack) saves the database, the family photos and the song files into a dated snapshot under `~/churchtools-backups/<prod|test>/` (change with `BACKUP_DIR`). Files unchanged since the previous snapshot are hard links, so every snapshot is a complete copy but only what changed takes new space. The newest 14 are kept (`KEEP=n` to change). A run takes under a minute.
+
+Restoring:
+
+- **Database:** copy the snapshot's `database/` folder into the backend container and run the restore script, e.g. `docker cp ~/churchtools-backups/prod/<snapshot>/database churchdirectory-backend:/app/restore` then `docker exec -it churchdirectory-backend node scripts/restoreDatabase.js /app/restore`.
+- **Photos / song files:** copy a snapshot folder back into its volume, e.g. `docker run --rm -v churchdirectory-songs:/data -v ~/churchtools-backups/prod/<snapshot>/songs:/src:ro churchtools-backup rsync -a --delete /src/ /data/` (likewise `photos` -> `churchdirectory-photos`).
+
 ## Features
 
 - Family/individual CRUD with dynamic spouse/child entries
