@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   getList, createList, saveList, publishList, deleteList, getServiceItems, listNames, listTitle, nextSunday,
@@ -9,6 +9,8 @@ import StatusBadge from './components/StatusBadge';
 import useDragSort from './components/useDragSort';
 import SongPreview from './components/SongPreview';
 import useBackClose from './components/useBackClose';
+
+const contents = (x) => JSON.stringify([x.date, x.name, x.items.map((i) => [i.kind, i.song?._id, i.label, i.note])]);
 
 const formatWhen = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const keyLabel = (k) => (k ? (k.endsWith('m') ? `${k.slice(0, -1)} minor` : k) : null);
@@ -85,13 +87,78 @@ export default function ListPage() {
     setDraft({ date: data.date, name: data.name, items: data.items });
   }, []);
 
-  // /songs/lists/new: an unsaved list for the coming Sunday; it's created
-  // on the first Save or Publish, so walking away leaves no empty draft.
+  // Auto-save. `list` is the copy on the server, `draft` what's on screen;
+  // whenever they differ the draft is saved shortly after the last change,
+  // one save at a time, and straight away when leaving the page. A new
+  // list (/songs/lists/new) is created by its first save - once something
+  // is added - so opening one and leaving makes no empty draft. Saving a
+  // published list only changes the working copy until "Publish changes".
+  const savedRef = useRef(null);
+  const draftRef = useRef(null);
+  const createdIdRef = useRef(null);
+  const inFlight = useRef(null);
+  const conflictRef = useRef(false);
+  const mounted = useRef(true);
+  const [saveState, setSaveState] = useState('saved'); // saved | saving | error | conflict
+  useEffect(() => { savedRef.current = list; draftRef.current = draft; });
+  useEffect(() => () => { mounted.current = false; }, []);
+
+  const needsSave = () => {
+    const l = savedRef.current;
+    const d = draftRef.current;
+    if (!l || !d || !l.canEdit) return false;
+    return l.isNew ? d.items.length > 0 : contents(d) !== contents(l);
+  };
+
+  const saveNow = useCallback(async ({ keepalive = false } = {}) => {
+    if (inFlight.current) await inFlight.current.catch(() => {});
+    if (conflictRef.current || !needsSave()) return savedRef.current;
+    const run = (async () => {
+      if (mounted.current) setSaveState('saving');
+      const d = draftRef.current;
+      let target = savedRef.current;
+      try {
+        if (target.isNew) {
+          target = await createList(d.date, d.name, { keepalive });
+          savedRef.current = target;
+          createdIdRef.current = target._id;
+        }
+        const saved = await saveList(target._id, {
+          date: d.date,
+          name: d.name,
+          updatedAt: target.updatedAt,
+          items: d.items.map((i) => ({ kind: i.kind, song: i.song?._id, label: i.label, note: i.note })),
+        }, { keepalive });
+        savedRef.current = saved;
+        if (mounted.current) {
+          setList(saved);
+          setSaveState('saved');
+          if (createdIdRef.current === saved._id && window.location.pathname.endsWith('/new')) {
+            navigate(`/songs/lists/${saved._id}`, { replace: true });
+          }
+        }
+        return saved;
+      } catch (err) {
+        if (err.status === 409) {
+          conflictRef.current = true;
+          if (mounted.current) { setSaveState('conflict'); setError(err.message); }
+        } else if (mounted.current) {
+          setSaveState('error');
+        }
+        throw err;
+      }
+    })();
+    inFlight.current = run;
+    run.finally(() => { if (inFlight.current === run) inFlight.current = null; }).catch(() => {});
+    return run;
+  }, [navigate]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const isNew = id === 'new';
   useEffect(() => {
     if (isNew) {
       load({ date: nextSunday(), name: 'Sunday AM', items: [], status: 'draft', canEdit: true, canDelete: false, isNew: true });
-    } else {
+    } else if (id !== createdIdRef.current) {
+      // (Not when the id just changed because our own first save created it.)
       getList(id).then(load).catch((err) => setError(err.message));
     }
     getServiceItems().then(setServiceItems).catch(() => {});
@@ -104,16 +171,35 @@ export default function ListPage() {
     return { ...d, items };
   }));
 
-  const dirty = Boolean(list?.isNew && draft?.items.length) || Boolean(list && draft && JSON.stringify([draft.date, draft.name, draft.items.map((i) => [i.kind, i.song?._id, i.label, i.note])])
-    !== JSON.stringify([list.date, list.name, list.items.map((i) => [i.kind, i.song?._id, i.label, i.note])]));
+  const dirty = Boolean(list && draft && list.canEdit && (list.isNew ? draft.items.length > 0 : contents(draft) !== contents(list)));
 
-  // Warn before leaving with unsaved changes.
+  // Save a moment after the last change; retry a failed save.
   useEffect(() => {
-    if (!dirty) return undefined;
+    if (!dirty || saveState === 'conflict') return undefined;
+    const timer = setTimeout(() => { saveNow().catch(() => {}); }, saveState === 'error' ? 5000 : 800);
+    return () => clearTimeout(timer);
+  }, [draft, dirty, saveState, saveNow]);
+
+  // Leaving the page or the app (incl. a phone going to sleep): save now.
+  useEffect(() => {
+    const flush = () => { if (needsSave()) saveNow({ keepalive: true }).catch(() => {}); };
+    const onHide = () => { if (document.visibilityState === 'hidden') flush(); };
+    window.addEventListener('pagehide', flush);
+    document.addEventListener('visibilitychange', onHide);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      document.removeEventListener('visibilitychange', onHide);
+      flush();
+    };
+  }, [saveNow]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Closing the tab mid-save: let the browser ask first.
+  useEffect(() => {
+    if (!dirty && saveState !== 'saving') return undefined;
     const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [dirty]);
+  }, [dirty, saveState]);
 
   if (error && !list) return <div className="form-error">{error}</div>;
   if (!list || !draft) return <p className="family-search-status">Loading...</p>;
@@ -141,20 +227,6 @@ export default function ListPage() {
   const remove = (index) => setItems((items) => items.filter((_, i) => i !== index));
   const addItem = (item) => setItems((items) => [...items, { _id: `new-${Date.now()}-${Math.random()}`, note: '', ...item }]);
 
-  const save = async () => {
-    let target = list;
-    if (list.isNew) target = await createList(draft.date, draft.name);
-    const saved = await saveList(target._id, {
-      date: draft.date,
-      name: draft.name,
-      updatedAt: target.updatedAt,
-      items: draft.items.map((i) => ({ kind: i.kind, song: i.song?._id, label: i.label, note: i.note })),
-    });
-    load(saved);
-    if (list.isNew) navigate(`/songs/lists/${saved._id}`, { replace: true });
-    return saved;
-  };
-
   const run = async (fn) => {
     setBusy(true);
     setError(null);
@@ -169,7 +241,7 @@ export default function ListPage() {
   };
 
   const publish = () => run(async () => {
-    const current = dirty || list.isNew ? await save() : list;
+    const current = await saveNow();
     const result = await publishList(current._id);
     load(result.list);
     const sent = result.emailNote
@@ -192,7 +264,6 @@ export default function ListPage() {
         <StatusBadge status={dirty && list.status === 'published' ? 'changed' : list.status} />
       </div>
       <p className="field-hint">
-        {list.isNew && 'New list - not saved yet. '}
         {list.updatedByName && `Last changed by ${list.updatedByName}, ${formatWhen(list.updatedAt)}.`}
         {list.published && ` Published by ${list.published.byName}, ${formatWhen(list.published.at)}.`}
       </p>
@@ -246,18 +317,21 @@ export default function ListPage() {
       </div>
 
       <div className="list-actions">
-        <button type="button" className="secondary-btn" disabled={busy || !dirty} onClick={() => run(save)}>
-          {dirty ? 'Save' : 'Saved'}
-        </button>
         <button
           type="button"
           className="primary-btn"
-          disabled={busy || !draft.items.length || (!dirty && list.status === 'published')}
+          disabled={busy || saveState === 'conflict' || !draft.items.length || (!dirty && list.status === 'published')}
           onClick={publish}
         >
           {list.published ? 'Publish changes' : 'Publish'}
         </button>
-        <span className="field-hint">Publishing emails the list to the slides builders.</span>
+        <span className={`save-state is-${saveState}`}>
+          {saveState === 'saving' && 'Saving…'}
+          {saveState === 'saved' && (list.isNew ? 'Saved automatically once you add something' : 'All changes saved')}
+          {saveState === 'error' && "Couldn't save - will keep trying"}
+          {saveState === 'conflict' && 'Not saving - reload to see the other changes'}
+        </span>
+        <span className="field-hint list-publish-hint">Publishing emails the list to the slides builders.</span>
         {list.canDelete && (
           <button
             type="button"
@@ -265,7 +339,12 @@ export default function ListPage() {
             disabled={busy}
             onClick={() => {
               if (!window.confirm(`Delete the list "${listTitle(list)}"?`)) return;
-              run(async () => { await deleteList(list._id); navigate('/songs/lists'); });
+              run(async () => {
+                conflictRef.current = true; // stop auto-saving a list that's going away
+                await inFlight.current?.catch(() => {});
+                await deleteList(list._id);
+                navigate('/songs/lists');
+              });
             }}
           >
             Delete list

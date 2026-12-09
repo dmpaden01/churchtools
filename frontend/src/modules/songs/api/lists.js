@@ -15,8 +15,9 @@ const json = (method, body) => ({ method, headers: { 'Content-Type': 'applicatio
 export const listLists = () => request(BASE, {}, 'Failed to load song lists');
 export const listNames = () => request(`${BASE}/names`, {}, 'Failed to load list names');
 export const getList = (id) => request(`${BASE}/${id}`, {}, 'Failed to load the list');
-export const createList = (date, name) => request(BASE, json('POST', { date, name }), 'Failed to create the list');
-export const saveList = (id, body) => request(`${BASE}/${id}`, json('PUT', body), 'Failed to save the list');
+// keepalive lets a save finish even as the page is being closed.
+export const createList = (date, name, { keepalive = false } = {}) => request(BASE, { ...json('POST', { date, name }), keepalive }, 'Failed to create the list');
+export const saveList = (id, body, { keepalive = false } = {}) => request(`${BASE}/${id}`, { ...json('PUT', body), keepalive }, 'Failed to save the list');
 export const publishList = (id) => request(`${BASE}/${id}/publish`, { method: 'POST' }, 'Failed to publish the list');
 export const deleteList = (id) => request(`${BASE}/${id}`, { method: 'DELETE' }, 'Failed to delete the list');
 

@@ -1065,3 +1065,17 @@ a.primary-btn {
   text-underline-offset: 3px;
   cursor: pointer;
 }
+
+.save-state {
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.save-state.is-error,
+.save-state.is-conflict {
+  color: #dc2626;
+}
+
+.list-publish-hint {
+  flex-basis: 100%;
+}
