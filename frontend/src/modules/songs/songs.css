@@ -834,6 +834,47 @@
 .list-item-details {
   font-size: 0.85rem;
   color: var(--text);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+/* Hold-to-play pitch buttons (key note, first note) */
+.pitch-buttons {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.pitch-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 52px;
+  justify-content: center;
+  padding: 6px 10px;
+  border: 1px solid var(--accent-border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.pitch-btn.is-playing {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: var(--accent);
+}
+
+.pitch-icon {
+  font-weight: 400;
+  opacity: 0.8;
 }
 
 .list-item-note {
