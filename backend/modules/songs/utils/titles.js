@@ -7,7 +7,11 @@ const SOURCE_TAGS = /[-\s]+(?:full|sfp|sfpe|esfp|pht|pp)$/i;
 // "A Common Love-W-Opt Descant-SFP.ppt" -> "A Common Love (W-Opt Descant)"
 // "In That Home of the Soul-full-sfpe.ppt" -> "In That Home of the Soul"
 export function titleFromFilename(filename) {
-  let base = filename.replace(/\.[^.]+$/, '').replace(/\s*\(link to incorrect title\)\s*$/i, '').trim();
+  let base = filename.replace(/\.[^.]+$/, '')
+    .replace(/\s*\(link to incorrect title\)\s*$/i, '')
+    // Only widescreen slides are used, so an aspect note isn't a version.
+    .replace(/\s*\((?:wide|widescreen|16x9|16:9)\)/i, '')
+    .trim();
   let previous;
   do {
     previous = base;
