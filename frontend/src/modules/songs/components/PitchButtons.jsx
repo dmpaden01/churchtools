@@ -4,9 +4,23 @@ import { frequency, startTone } from './pitch';
 // Press and hold to play; release (or slide off) to stop.
 function HoldButton({ note, icon, label, kind }) {
   const stop = useRef(null);
+  const button = useRef(null);
   const [playing, setPlaying] = useState(false);
   const freq = frequency(note);
   useEffect(() => () => stop.current?.(), []);
+
+  // Android Chrome recognises a held finger as a "long press" and vibrates
+  // (even with its menu blocked). Cancelling the touch's default handling
+  // from the start means no long press is ever detected. React's own touch
+  // listeners are passive and can't do this, hence a direct listener.
+  // Pointer events (which play the note) still fire.
+  useEffect(() => {
+    const el = button.current;
+    if (!el) return undefined;
+    const cancel = (e) => { if (e.cancelable) e.preventDefault(); };
+    el.addEventListener('touchstart', cancel, { passive: false });
+    return () => el.removeEventListener('touchstart', cancel);
+  }, [freq]);
   if (!freq) return null;
 
   const end = () => {
@@ -17,6 +31,7 @@ function HoldButton({ note, icon, label, kind }) {
 
   return (
     <button
+      ref={button}
       type="button"
       className={`pitch-btn is-${kind}${playing ? ' is-playing' : ''}`}
       aria-label={`Hold to play ${label}`}
