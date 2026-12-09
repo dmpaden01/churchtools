@@ -7,13 +7,14 @@ import SlideViewer from './components/SlideViewer';
 import Lyrics from './components/Lyrics';
 import FieldEditor from './components/FieldEditor';
 import PitchButtons from './components/PitchButtons';
-import OctaveToggle from './components/OctaveToggle';
 
 const formatDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 function displayValue(field, song) {
   const value = song[field];
-  if (field === 'key' && value) return value.endsWith('m') ? `${value.slice(0, -1)} minor` : `${value} major`;
+  const high = song.pitchOctave === 'high' ? ' · high octave' : '';
+  if (field === 'key' && value) return `${value.endsWith('m') ? `${value.slice(0, -1)} minor` : `${value} major`}${high}`;
+  if (field === 'firstNote' && value) return `${value}${high}`;
   if (value === null || value === undefined || value === '') return null;
   return String(value);
 }
@@ -131,10 +132,12 @@ export default function SongPage() {
 
   // Saves one field. Unchanged = "Looks right" (the server only marks a
   // field verified when its value changes).
-  const saveField = async (field, value) => {
+  // `extra`: fields saved along with this one (the pitch octave, with the
+  // key or first note).
+  const saveField = async (field, value, extra = {}) => {
     const current = field === 'keywords' ? JSON.stringify(song.keywords || []) : String(song[field] ?? '');
     const next = field === 'keywords' ? JSON.stringify(value) : String(value ?? '');
-    let updated = await updateSong(song._id, { [field]: value });
+    let updated = await updateSong(song._id, { [field]: value, ...extra });
     if (current === next && meta.verifiedFields.includes(field) && !updated.verified?.[field]) {
       updated = await verifyFields(song._id, [field]);
     }
@@ -245,12 +248,7 @@ export default function SongPage() {
       )}
 
       <section className="song-section">
-        <div className="song-details-head">
-          <h3>Details</h3>
-          {(song.key || song.firstNote) && (
-            <OctaveToggle song={song} canEdit={meta.editable.includes('pitchOctave')} onChange={setSong} />
-          )}
-        </div>
+        <h3>Details</h3>
         <div className="song-fields">
           {otherFields.map((field) => (
             <FieldRow
@@ -261,7 +259,7 @@ export default function SongPage() {
               busy={busy}
               editing={editing === field}
               onEdit={setEditing}
-              onSave={(value) => saveField(field, value)}
+              onSave={(value, extra) => saveField(field, value, extra)}
               firstSlide={firstSlide}
               onVerify={(fields) => act(() => verifyFields(song._id, fields))}
               onUnverify={(f) => act(() => unverifyFields(song._id, [f]))}

@@ -355,16 +355,7 @@ export default function ListPage() {
         <div className="picker-overlay" onClick={(e) => { if (e.target === e.currentTarget) setPreviewId(null); }}>
           <div className="picker" role="dialog" aria-modal="true" aria-label="Song preview">
             <div className="picker-preview">
-              <SongPreview
-                songId={previewId}
-                closeLabel="Back to the list"
-                onClose={() => setPreviewId(null)}
-                onSongChange={(updated) => {
-                  const merge = (items) => items.map((i) => (i.song?._id === updated._id ? { ...i, song: { ...i.song, pitchOctave: updated.pitchOctave, key: updated.key, firstNote: updated.firstNote } } : i));
-                  setList((l) => ({ ...l, items: merge(l.items) }));
-                  setDraft((d) => ({ ...d, items: merge(d.items) }));
-                }}
-              />
+              <SongPreview songId={previewId} closeLabel="Back to the list" onClose={() => setPreviewId(null)} />
             </div>
           </div>
         </div>

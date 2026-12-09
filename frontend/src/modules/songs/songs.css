@@ -1163,28 +1163,13 @@ a.primary-btn {
   margin: 0 0 10px;
 }
 
-.octave-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.85rem;
-  color: var(--text);
-}
-
-.octave-toggle .songs-sort button {
-  padding: 5px 10px;
-  font-size: 0.85rem;
-}
-
-.song-details-head {
+/* Octave choice inside the key / first note editors */
+.field-editor-octave {
   display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: center;
-  gap: 6px 12px;
-  margin-bottom: 8px;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.85rem;
+  color: var(--text-h);
 }
 
-.song-details-head h3 {
-  margin: 0;
-}
+
