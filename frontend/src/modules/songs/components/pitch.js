@@ -28,26 +28,26 @@ function getOutput() {
   return output;
 }
 
-// Starts a tone; returns a function that stops it. Phone speakers are weak
-// at these pitches, so besides the fundamental (sine) there's a softened
-// sawtooth for a reedy, pitch-pipe sound - its harmonics carry far better
-// on small speakers without changing the pitch heard. Soft attack/release
-// avoids clicks.
+// Starts a tone; returns a function that stops it. Mostly a pure tone
+// (sine), with a softer triangle and just a touch of filtered sawtooth for
+// a light pitch-pipe reed - enough character to carry on a phone speaker
+// without buzzing. Soft attack/release avoids clicks.
 export function startTone(freq) {
   const out = getOutput();
   if (ctx.state === 'suspended') ctx.resume();
   const now = ctx.currentTime;
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(0.9, now + 0.03);
+  gain.gain.linearRampToValueAtTime(0.95, now + 0.03);
   gain.connect(out);
 
-  const tone = ctx.createBiquadFilter(); // takes the edge off the sawtooth
-  tone.type = 'lowpass';
-  tone.frequency.value = Math.min(4000, freq * 8);
-  tone.connect(gain);
+  const reed = ctx.createBiquadFilter(); // keeps only the reed's lower overtones
+  reed.type = 'lowpass';
+  reed.frequency.value = freq * 4;
+  reed.connect(gain);
 
-  const oscillators = [['sine', 0.7, gain], ['sawtooth', 0.45, tone]].map(([type, level, dest]) => {
+  const layers = [['sine', 0.8, gain], ['triangle', 0.3, gain], ['sawtooth', 0.15, reed]];
+  const oscillators = layers.map(([type, level, dest]) => {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = type;
