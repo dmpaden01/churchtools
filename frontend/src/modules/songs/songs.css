@@ -276,6 +276,68 @@
   overflow-wrap: anywhere;
 }
 
+.song-field.is-editing {
+  grid-template-columns: 8.5em 1fr;
+  align-items: start;
+}
+
+.field-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 640px;
+}
+
+.field-editor input,
+.field-editor select,
+.field-editor textarea,
+.keyword-editor input {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font: inherit;
+  background: var(--bg);
+  color: var(--text-h);
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.field-editor select {
+  width: auto;
+  max-width: 16em;
+}
+
+.field-editor .checkbox-row {
+  margin: 0;
+}
+
+.field-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.field-editor-slide {
+  width: 320px;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.keyword-editor {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.keyword-editor input {
+  flex: 1 1 220px;
+  width: auto;
+}
+
 .field-note {
   font-size: 0.8rem;
   color: var(--amber);
@@ -312,8 +374,13 @@
 }
 
 @media (max-width: 640px) {
-  .song-field {
+  .song-field,
+  .song-field.is-editing {
     grid-template-columns: 1fr auto;
+  }
+
+  .song-field-editor {
+    grid-column: 1 / -1;
   }
 
   .song-field-value {

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom';
 import {
-  getSong, verifyFields, unverifyFields, flagSong, resolveFlag, fileUrl, slideImageUrls,
+  getSong, updateSong, verifyFields, unverifyFields, flagSong, resolveFlag, getKeywords, fileUrl, slideImageUrls,
 } from './api/songs';
 import SlideViewer from './components/SlideViewer';
 import Lyrics from './components/Lyrics';
+import FieldEditor from './components/FieldEditor';
 
 const formatDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -21,10 +22,22 @@ function VerifiedNote({ entry }) {
   return <span className="verified-note">✓ Verified by {entry.byName} · {formatDate(entry.at)}</span>;
 }
 
-// One verified field: amber until someone confirms it.
-function FieldRow({ field, song, meta, busy, onVerify, onUnverify }) {
+// One verified field: amber until someone confirms it. "Edit" opens an
+// editor in the row; saving it verifies just this field.
+function FieldRow({ field, song, meta, busy, editing, onEdit, onVerify, onUnverify, onSave, firstSlide }) {
   const entry = song.verified?.[field];
   const value = displayValue(field, song);
+  const canEdit = meta.editable.includes(field);
+  if (editing) {
+    return (
+      <div className={`song-field is-editing${entry ? '' : ' is-unverified'}`}>
+        <div className="song-field-label">{meta.fieldLabels[field]}</div>
+        <div className="song-field-editor">
+          <FieldEditor field={field} song={song} meta={meta} firstSlide={firstSlide} onSave={onSave} onCancel={() => onEdit(null)} />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={`song-field${entry ? '' : ' is-unverified'}`}>
       <div className="song-field-label">{meta.fieldLabels[field]}</div>
@@ -33,6 +46,9 @@ function FieldRow({ field, song, meta, busy, onVerify, onUnverify }) {
         {field === 'ccliNumber' && !entry && song.ccliNote && <div className="field-note">{song.ccliNote}</div>}
       </div>
       <div className="song-field-status">
+        {canEdit && (
+          <button type="button" className="link-btn" onClick={() => onEdit(field)} disabled={busy}>Edit</button>
+        )}
         {entry ? (
           <>
             <VerifiedNote entry={entry} />
@@ -71,6 +87,26 @@ function ReportProblem({ meta, onSubmit, onCancel }) {
   );
 }
 
+function KeywordEditor({ keywords, suggestions, onSave, onCancel }) {
+  const [text, setText] = useState(keywords.join(', '));
+  const [saving, setSaving] = useState(false);
+  return (
+    <form
+      className="keyword-editor"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        setSaving(true);
+        await onSave(text.split(',').map((k) => k.trim()).filter(Boolean));
+      }}
+    >
+      <input list="keyword-suggestions" value={text} onChange={(e) => setText(e.target.value)} placeholder="e.g. Communion, Invitation" autoFocus />
+      <datalist id="keyword-suggestions">{suggestions.map((k) => <option key={k} value={k} />)}</datalist>
+      <button type="submit" className="primary-btn" disabled={saving}>Save</button>
+      <button type="button" className="secondary-btn" onClick={onCancel} disabled={saving}>Cancel</button>
+    </form>
+  );
+}
+
 export default function SongPage() {
   const { id } = useParams();
   const { meta } = useOutletContext();
@@ -80,10 +116,26 @@ export default function SongPage() {
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(null); // null = default
+  const [editing, setEditing] = useState(null); // field name being edited
+  const [keywordSuggestions, setKeywordSuggestions] = useState([]);
 
   useEffect(() => {
     getSong(id).then(setSong).catch((err) => setError(err.message));
+    getKeywords().then(setKeywordSuggestions).catch(() => {});
   }, [id]);
+
+  // Saves one field. Unchanged = "Looks right" (the server only marks a
+  // field verified when its value changes).
+  const saveField = async (field, value) => {
+    const current = field === 'keywords' ? JSON.stringify(song.keywords || []) : String(song[field] ?? '');
+    const next = field === 'keywords' ? JSON.stringify(value) : String(value ?? '');
+    let updated = await updateSong(song._id, { [field]: value });
+    if (current === next && meta.verifiedFields.includes(field) && !updated.verified?.[field]) {
+      updated = await verifyFields(song._id, [field]);
+    }
+    setSong(updated);
+    setEditing(null);
+  };
 
   const act = async (fn) => {
     setBusy(true);
@@ -103,14 +155,14 @@ export default function SongPage() {
   const unverified = meta.verifiedFields.filter((f) => !song.verified?.[f]);
   const otherFields = meta.verifiedFields.filter((f) => f !== 'lyrics');
   const lyricsEntry = song.verified?.lyrics;
-  const canEdit = meta.editable.length > 0;
+  const firstSlide = slideImageUrls(song)[0];
 
   return (
     <div className="song-page">
       <div className="song-page-top">
         <button type="button" className="link-btn" onClick={() => navigate(-1)}>‹ Back</button>
         <div className="song-page-actions">
-          {canEdit && <Link to={`/songs/${song._id}/edit`} className="secondary-btn">Edit</Link>}
+          {meta.canAdmin && <Link to={`/songs/${song._id}/edit`} className="secondary-btn">Manage</Link>}
           {meta.canVerify && unverified.length > 0 && (
             <button
               type="button"
@@ -133,10 +185,26 @@ export default function SongPage() {
         {song.title}
       </h2>
       {song.alternateTitles?.length > 0 && <p className="song-alt-titles">Also known as: {song.alternateTitles.join(', ')}</p>}
-      <p className="song-meta-line">
+      <div className="song-meta-line">
         {meta.sources[song.source]}
-        {song.keywords?.length > 0 && <> · {song.keywords.map((k) => <Link key={k} to={`/songs?keyword=${encodeURIComponent(k)}`} className="keyword-chip">{k}</Link>)}</>}
-      </p>
+        {editing === 'keywords' ? (
+          <KeywordEditor
+            keywords={song.keywords || []}
+            suggestions={keywordSuggestions}
+            onSave={(list) => saveField('keywords', list)}
+            onCancel={() => setEditing(null)}
+          />
+        ) : (
+          <>
+            {song.keywords?.length > 0 && <> · {song.keywords.map((k) => <Link key={k} to={`/songs?keyword=${encodeURIComponent(k)}`} className="keyword-chip">{k}</Link>)}</>}
+            {meta.editable.includes('keywords') && (
+              <button type="button" className="link-btn" onClick={() => setEditing('keywords')}>
+                {song.keywords?.length ? 'Edit keywords' : '+ Keywords'}
+              </button>
+            )}
+          </>
+        )}
+      </div>
 
       {error && <div className="form-error">{error}</div>}
 
@@ -181,6 +249,10 @@ export default function SongPage() {
               song={song}
               meta={meta}
               busy={busy}
+              editing={editing === field}
+              onEdit={setEditing}
+              onSave={(value) => saveField(field, value)}
+              firstSlide={firstSlide}
               onVerify={(fields) => act(() => verifyFields(song._id, fields))}
               onUnverify={(f) => act(() => unverifyFields(song._id, [f]))}
             />
@@ -198,6 +270,9 @@ export default function SongPage() {
           <h3>Lyrics</h3>
           {/* Clicks here shouldn't fold the lyrics away. */}
           <div className="song-field-status" onClick={(e) => e.preventDefault()}>
+            {meta.editable.includes('lyrics') && editing !== 'lyrics' && (
+              <button type="button" className="link-btn" onClick={() => { setLyricsOpen(true); setEditing('lyrics'); }} disabled={busy}>Edit</button>
+            )}
             {lyricsEntry ? <VerifiedNote entry={lyricsEntry} />
               : meta.canVerify ? (
                 <button type="button" className="verify-btn" onClick={() => act(() => verifyFields(song._id, ['lyrics']))} disabled={busy}>Looks right</button>
@@ -207,7 +282,11 @@ export default function SongPage() {
         {!lyricsEntry && song.lowConfidenceWords?.length > 0 && (
           <p className="lyrics-hint">Underlined words are ones the text reader wasn&apos;t sure of - compare them with the slides below.</p>
         )}
-        <Lyrics lyrics={song.lyrics} doubtful={lyricsEntry ? [] : song.lowConfidenceWords} />
+        {editing === 'lyrics' ? (
+          <FieldEditor field="lyrics" song={song} meta={meta} onSave={(value) => saveField('lyrics', value)} onCancel={() => setEditing(null)} />
+        ) : (
+          <Lyrics lyrics={song.lyrics} doubtful={lyricsEntry ? [] : song.lowConfidenceWords} />
+        )}
       </details>
 
       <section className="song-section">
