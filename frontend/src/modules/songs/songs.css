@@ -1149,3 +1149,12 @@ a.primary-btn {
 .list-publish-hint {
   flex-basis: 100%;
 }
+
+.field-pitch {
+  margin-left: 10px;
+  vertical-align: middle;
+}
+
+.song-preview .pitch-buttons {
+  margin: 0 0 10px;
+}

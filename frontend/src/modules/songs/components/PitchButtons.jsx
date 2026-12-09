@@ -49,13 +49,16 @@ function HoldButton({ note, icon, label, kind }) {
 }
 
 // Key root and first note of a song, as hold-to-play buttons.
-export default function PitchButtons({ song }) {
-  if (!song?.key && !song?.firstNote) return null;
+// `only="key"` / `only="firstNote"` shows just that one.
+export default function PitchButtons({ song, only }) {
+  const showKey = song?.key && only !== 'firstNote';
+  const showNote = song?.firstNote && only !== 'key';
+  if (!showKey && !showNote) return null;
   const keyName = song.key?.endsWith('m') ? `${song.key.slice(0, -1)} minor` : `${song.key} major`;
   return (
     <span className="pitch-buttons">
-      {song.key && <HoldButton note={song.key} icon="♯♭" label={`the key note (${keyName})`} kind="key" />}
-      {song.firstNote && <HoldButton note={song.firstNote} icon="♩" label={`the first note (${song.firstNote})`} kind="note" />}
+      {showKey && <HoldButton note={song.key} icon="♯♭" label={`the key note (${keyName})`} kind="key" />}
+      {showNote && <HoldButton note={song.firstNote} icon="♩" label={`the first note (${song.firstNote})`} kind="note" />}
     </span>
   );
 }

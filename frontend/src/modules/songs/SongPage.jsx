@@ -6,6 +6,7 @@ import {
 import SlideViewer from './components/SlideViewer';
 import Lyrics from './components/Lyrics';
 import FieldEditor from './components/FieldEditor';
+import PitchButtons from './components/PitchButtons';
 
 const formatDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -43,6 +44,9 @@ function FieldRow({ field, song, meta, busy, editing, onEdit, onVerify, onUnveri
       <div className="song-field-label">{meta.fieldLabels[field]}</div>
       <div className="song-field-value">
         {value ?? <span className="field-empty">Not set</span>}
+        {(field === 'key' || field === 'firstNote') && song[field] && (
+          <span className="field-pitch"><PitchButtons song={song} only={field} /></span>
+        )}
         {field === 'ccliNumber' && !entry && song.ccliNote && <div className="field-note">{song.ccliNote}</div>}
       </div>
       <div className="song-field-status">
