@@ -3,6 +3,7 @@ import { Link, Navigate, useOutletContext } from 'react-router-dom';
 import {
   getServiceItems, saveServiceItems, keywordCounts, renameKeyword, deleteKeyword,
 } from './api/lists';
+import useDragSort from './components/useDragSort';
 
 function ServiceItems() {
   const [items, setItems] = useState(null);
@@ -10,6 +11,11 @@ function ServiceItems() {
   const [adding, setAdding] = useState('');
   const [message, setMessage] = useState(null);
   const [error, setError] = useState(null);
+  const { listRef, handleProps, itemStyle, dragging } = useDragSort((from, to) => setItems((list) => {
+    const next = [...list];
+    next.splice(to, 0, next.splice(from, 1)[0]);
+    return next;
+  }));
 
   useEffect(() => {
     getServiceItems().then((list) => { setItems(list); setSaved(list); }).catch((err) => setError(err.message));
@@ -17,26 +23,19 @@ function ServiceItems() {
   if (!items) return error ? <div className="form-error">{error}</div> : null;
 
   const dirty = JSON.stringify(items) !== JSON.stringify(saved);
-  const move = (from, to) => setItems((list) => {
-    if (to < 0 || to >= list.length) return list;
-    const next = [...list];
-    next.splice(to, 0, next.splice(from, 1)[0]);
-    return next;
-  });
 
   return (
     <section className="song-section">
       <h3>Service items</h3>
-      <p className="field-hint">The non-song entries leaders can add to a list with one click. Leaders can still add any other item by name.</p>
+      <p className="field-hint">The non-song entries leaders can add to a list with one click, in this order (drag ⋮⋮ to reorder). Leaders can still add any other item by name.</p>
       {error && <div className="form-error">{error}</div>}
       {message && <div className="form-success">{message}</div>}
-      <ul className="setup-list">
+      <ul className={`setup-list${dragging !== null ? ' is-sorting' : ''}`} ref={listRef}>
         {items.map((item, i) => (
-          <li key={item}>
+          <li key={item} style={itemStyle(i)} className={dragging === i ? 'is-dragging' : ''}>
+            <span className="list-item-handle" title="Drag to reorder" aria-hidden="true" {...handleProps(i)}>⋮⋮</span>
             <span>{item}</span>
             <span className="list-item-controls">
-              <button type="button" onClick={() => move(i, i - 1)} disabled={i === 0} aria-label="Move up">↑</button>
-              <button type="button" onClick={() => move(i, i + 1)} disabled={i === items.length - 1} aria-label="Move down">↓</button>
               <button type="button" onClick={() => setItems(items.filter((x) => x !== item))} aria-label={`Remove ${item}`}>✕</button>
             </span>
           </li>

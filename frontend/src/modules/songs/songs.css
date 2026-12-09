@@ -966,8 +966,24 @@
   border-radius: 6px;
 }
 
-.setup-list li > :first-child {
+.setup-list li > :first-child:not(.list-item-handle),
+.setup-list li > .list-item-handle + * {
   flex: 1;
+}
+
+.setup-list li {
+  background: var(--bg);
+}
+
+.setup-list.is-sorting li {
+  transition: transform 0.15s;
+}
+
+.setup-list.is-sorting li.is-dragging {
+  transition: none;
+  box-shadow: var(--shadow);
+  position: relative;
+  z-index: 2;
 }
 
 .setup-actions {

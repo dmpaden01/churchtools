@@ -216,13 +216,6 @@ export default function ListPage() {
   }
 
   const setItems = (fn) => setDraft((d) => ({ ...d, items: fn(d.items) }));
-  const move = (from, to) => setItems((items) => {
-    if (to < 0 || to >= items.length) return items;
-    const next = [...items];
-    const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved);
-    return next;
-  });
   const update = (index, changes) => setItems((items) => items.map((it, i) => (i === index ? { ...it, ...changes } : it)));
   const remove = (index) => setItems((items) => items.filter((_, i) => i !== index));
   const addItem = (item) => setItems((items) => [...items, { _id: `new-${Date.now()}-${Math.random()}`, note: '', ...item }]);
@@ -290,8 +283,6 @@ export default function ListPage() {
               />
             </div>
             <div className="list-item-controls">
-              <button type="button" onClick={() => move(index, index - 1)} disabled={index === 0} aria-label="Move up">↑</button>
-              <button type="button" onClick={() => move(index, index + 1)} disabled={index === draft.items.length - 1} aria-label="Move down">↓</button>
               <button type="button" onClick={() => remove(index)} aria-label="Remove">✕</button>
             </div>
           </li>
