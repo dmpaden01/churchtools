@@ -7,6 +7,8 @@ import { getSong, fileUrl } from './api/songs';
 import SongPicker from './components/SongPicker';
 import StatusBadge from './components/StatusBadge';
 import useDragSort from './components/useDragSort';
+import SongPreview from './components/SongPreview';
+import useBackClose from './components/useBackClose';
 
 const formatWhen = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const keyLabel = (k) => (k ? (k.endsWith('m') ? `${k.slice(0, -1)} minor` : k) : null);
@@ -28,13 +30,21 @@ function SongDetails({ song, showFiles = false }) {
   );
 }
 
-function ItemTitle({ item }) {
+// In the editor `onPreview` is given: the title opens a preview on top of
+// the list instead of leaving it (which would lose unsaved changes).
+function ItemTitle({ item, onPreview }) {
   if (item.kind === 'item') return <span className="list-item-label">{item.label}</span>;
   const s = item.song;
+  let title = s.title;
+  if (!s.missing) {
+    title = onPreview
+      ? <button type="button" className="list-item-title-btn" onClick={() => onPreview(s._id)}>{s.title}</button>
+      : <Link to={`/songs/${s._id}`}>{s.title}</Link>;
+  }
   return (
     <span className="list-item-song">
       {s.songNumber && <span className="list-item-number">{s.songNumber}</span>}
-      {s.missing ? s.title : <Link to={`/songs/${s._id}`}>{s.title}</Link>}
+      {title}
     </span>
   );
 }
@@ -64,6 +74,8 @@ export default function ListPage() {
   const [serviceItems, setServiceItems] = useState([]);
   const [names, setNames] = useState([]);
   const [picking, setPicking] = useState(false);
+  const [previewId, setPreviewId] = useState(null);
+  useBackClose(Boolean(previewId), () => setPreviewId(null));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [message, setMessage] = useState(null);
@@ -197,7 +209,7 @@ export default function ListPage() {
           >
             <span className="list-item-handle" title="Drag to reorder" aria-hidden="true" {...handleProps(index)}>⋮⋮</span>
             <div className="list-item-main">
-              <ItemTitle item={item} />
+              <ItemTitle item={item} onPreview={setPreviewId} />
               {item.song && <SongDetails song={item.song} />}
               <input
                 className="list-item-note-input"
@@ -260,6 +272,16 @@ export default function ListPage() {
           </button>
         )}
       </div>
+
+      {previewId && (
+        <div className="picker-overlay" onClick={(e) => { if (e.target === e.currentTarget) setPreviewId(null); }}>
+          <div className="picker" role="dialog" aria-modal="true" aria-label="Song preview">
+            <div className="picker-preview">
+              <SongPreview songId={previewId} closeLabel="Back to the list" onClose={() => setPreviewId(null)} />
+            </div>
+          </div>
+        </div>
+      )}
 
       {picking && (
         <SongPicker

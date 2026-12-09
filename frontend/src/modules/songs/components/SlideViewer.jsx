@@ -9,7 +9,7 @@ export default function SlideViewer({ urls, title }) {
   useEffect(() => {
     if (open === null) return undefined;
     const onKey = (e) => {
-      if (e.key === 'Escape') setOpen(null);
+      if (e.key === 'Escape') { e.preventDefault(); setOpen(null); }
       if (e.key === 'ArrowRight') setOpen((i) => Math.min(urls.length - 1, i + 1));
       if (e.key === 'ArrowLeft') setOpen((i) => Math.max(0, i - 1));
     };

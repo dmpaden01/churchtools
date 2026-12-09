@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { listSongs } from '../api/songs';
+import SongPreview from './SongPreview';
+import useBackClose from './useBackClose';
 
 // Pop-up song search for adding a song to a list: title, lyrics or
 // number; in the book or not; A-Z or by number.
@@ -8,6 +10,9 @@ export default function SongPicker({ onPick, onClose }) {
   const [filter, setFilter] = useState('all');
   const [sort, setSort] = useState('title');
   const [songs, setSongs] = useState(null);
+  const [previewId, setPreviewId] = useState(null);
+  useBackClose(true, onClose);
+  useBackClose(Boolean(previewId), () => setPreviewId(null));
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -17,7 +22,11 @@ export default function SongPicker({ onPick, onClose }) {
   }, [q, filter]);
 
   useEffect(() => {
-    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      e.preventDefault();
+      onClose();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
@@ -33,6 +42,12 @@ export default function SongPicker({ onPick, onClose }) {
   return (
     <div className="picker-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="picker" role="dialog" aria-modal="true" aria-label="Add a song">
+        {previewId && (
+          <div className="picker-preview">
+            <SongPreview songId={previewId} closeLabel="Back to results" onClose={() => setPreviewId(null)} onAdd={onPick} />
+          </div>
+        )}
+        <div className="picker-search" hidden={Boolean(previewId)}>
         <div className="picker-head">
           <input type="search" placeholder="Search title, lyrics or number..." value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
           <button type="button" className="secondary-btn" onClick={onClose}>Close</button>
@@ -52,17 +67,19 @@ export default function SongPicker({ onPick, onClose }) {
           {songs === null && <li className="field-hint">Loading...</li>}
           {songs && !sorted.length && <li className="field-hint">No songs match.</li>}
           {sorted.map((s) => (
-            <li key={s._id}>
-              <button type="button" className="picker-row" onClick={() => onPick(s)}>
+            <li key={s._id} className="picker-item">
+              <button type="button" className="picker-row" onClick={() => onPick(s)} title="Add to the list">
                 <span className="song-row-number">{s.songNumber ?? ''}</span>
                 <span className="song-row-main">
                   <span className="song-row-title">{s.title}</span>
                   <span className="song-row-first-line">{s.snippet || s.firstLine}</span>
                 </span>
               </button>
+              <button type="button" className="secondary-btn picker-view" onClick={() => setPreviewId(s._id)}>View</button>
             </li>
           ))}
         </ul>
+        </div>
       </div>
     </div>
   );
