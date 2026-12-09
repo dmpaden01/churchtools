@@ -7,6 +7,7 @@
 //     --limit N       stop after N songs
 //     --concurrency N conversions at once (default 4)
 //     --force         re-import songs already imported from the same file
+//     --fill-scores   only attach full scores to imported songs missing one
 //
 // <songs folder> holds "Songs on PowerPoint" and "Sheet Music". Each slide
 // file becomes a song; its full score is found by title in Sheet Music (PDF)
@@ -24,6 +25,7 @@ import { analyzeSlides } from '../utils/buildSong.js';
 import { convertToPdf, convertToCsv } from '../utils/converter.js';
 import { saveSlides, saveScore, deleteAllSongFiles } from '../utils/songFiles.js';
 import { titleFromFilename, titleKey } from '../utils/titles.js';
+import { buildScoreList, findScore } from '../utils/scoreMatch.js';
 
 const VALUE_OPTIONS = new Set(['sample', 'pick', 'limit', 'concurrency']);
 const options = {};
@@ -76,28 +78,29 @@ async function slideFiles() {
   };
 }
 
-// Full scores: "<collection>:<title key>" -> file, PDFs preferred.
+// Full scores by collection: { sfp: buildScoreList(...), ... }
 async function scoreIndex() {
-  const index = new Map();
-  const add = (source, files) => {
-    for (const file of files) {
-      const key = `${source}:${titleKey(titleFromFilename(path.basename(file)))}`;
-      const existing = index.get(key);
-      if (!existing || (/\.pdf$/i.test(file) && !/\.pdf$/i.test(existing))) index.set(key, file);
-    }
-  };
   const pdf = /\.pdf$/i;
   const book = path.join(SHEETS, 'SFP and eSFP - Song Book Format');
-  add('sfp', await listFiles(path.join(book, 'SFP'), { recursive: true, match: pdf }));
-  add('traditional', await listFiles(path.join(book, 'SFP Ext Traditional'), { recursive: true, match: pdf }));
-  add('contemporary', await listFiles(path.join(book, 'SFP Ext Contemporary'), { recursive: true, match: pdf }));
-  add('other', await listFiles(path.join(SHEETS, 'Other'), { recursive: true, match: pdf }));
-  add('other', await listFiles(path.join(SLIDES, 'Other Contemporary Hymns', 'Sheet Music Format'), { match: pdf }));
   const full = path.join(SLIDES, 'Full Songs Powerpoint');
-  add('sfp', await listFiles(path.join(full, 'Full Song SFP'), { recursive: true }));
-  add('traditional', await listFiles(path.join(full, 'SFP Ext Trad new-Full'), { recursive: true }));
-  add('contemporary', await listFiles(path.join(full, 'SFP Extended Cont Full'), { recursive: true }));
-  return index;
+  return {
+    sfp: buildScoreList([
+      ...await listFiles(path.join(book, 'SFP'), { recursive: true, match: pdf }),
+      ...await listFiles(path.join(full, 'Full Song SFP'), { recursive: true }),
+    ]),
+    traditional: buildScoreList([
+      ...await listFiles(path.join(book, 'SFP Ext Traditional'), { recursive: true, match: pdf }),
+      ...await listFiles(path.join(full, 'SFP Ext Trad new-Full'), { recursive: true }),
+    ]),
+    contemporary: buildScoreList([
+      ...await listFiles(path.join(book, 'SFP Ext Contemporary'), { recursive: true, match: pdf }),
+      ...await listFiles(path.join(full, 'SFP Extended Cont Full'), { recursive: true }),
+    ]),
+    other: buildScoreList([
+      ...await listFiles(path.join(SHEETS, 'Other'), { recursive: true, match: pdf }),
+      ...await listFiles(path.join(SLIDES, 'Other Contemporary Hymns', 'Sheet Music Format'), { match: pdf }),
+    ]),
+  };
 }
 
 function parseCsv(text) {
@@ -148,6 +151,51 @@ async function alternateTitles() {
     map.set(key, [...(map.get(key) || []), alt]);
   }
   return map;
+}
+
+async function readScore(scoreFile) {
+  const buffer = await fs.readFile(scoreFile);
+  const isPdf = /\.pdf$/i.test(scoreFile);
+  return {
+    buffer: isPdf ? buffer : await convertToPdf(buffer, path.basename(scoreFile)),
+    originalName: path.basename(scoreFile).replace(/\.pptx?$/i, '.pdf'),
+    contentType: 'application/pdf',
+  };
+}
+
+// --fill-scores: attach a full score to imported songs that have none,
+// leaving everything else (fields, verification) as it is.
+async function fillScores(scores) {
+  const songs = await Song.find({ 'files.score': { $exists: false }, 'importInfo.sourcePath': { $exists: true } });
+  console.log(`${songs.length} imported song(s) without a full score.\n`);
+  const attached = [];
+  const unsure = [];
+  const none = [];
+  for (const song of songs) {
+    const fileTitle = titleFromFilename(path.basename(song.importInfo.sourcePath));
+    const { file, candidates } = findScore(fileTitle, scores[song.source] || [], [song.title]);
+    if (!file) {
+      (candidates ? unsure : none).push(`  ${song.title} (${song.importInfo.sourcePath})${candidates ? `\n    could be: ${candidates.map((c) => path.basename(c)).join(' | ')}` : ''}`);
+      continue;
+    }
+    try {
+      song.files.score = await saveScore(song._id, await readScore(file));
+      song.importInfo.scorePath = path.relative(root, file);
+      song.importInfo.warnings = (song.importInfo.warnings || []).filter((w) => !/full score/.test(w));
+      if (!song.importInfo.warnings.length) song.importInfo.warnings = undefined;
+      await song.save();
+      attached.push(`  ${song.title}  <-  ${path.basename(file)}`);
+      console.log(`attached: ${song.title}  <-  ${path.basename(file)}`);
+    } catch (err) {
+      unsure.push(`  ${song.title}: failed to attach ${path.basename(file)} (${err.message})`);
+    }
+  }
+  return [
+    `Full score pass ${new Date().toISOString()} - ${attached.length} attached, ${unsure.length} unsure, ${none.length} with nothing similar`,
+    '', 'Attached:', ...attached,
+    '', 'Several possible scores (attach by hand from the song\'s edit page):', ...unsure,
+    '', 'No similar score found:', ...none,
+  ].join('\n');
 }
 
 function matchSongbook(fileTitle, slideNumber, index) {
@@ -227,25 +275,17 @@ async function importOne({ source, file }, ctx) {
   song.alternateTitles = ctx.alternates.get(path.basename(file).toLowerCase()) || [];
   if (!analyzed.fields.lyrics) warnings.push('No lyrics were read from the slides.');
 
-  // Full score by title; failing that, by the title without its bracketed
-  // part ("You are Holy(Prince of Peace)" -> "You are Holy").
-  const fileTitle = titleFromFilename(path.basename(file));
-  const scoreFile = ctx.scores.get(`${source}:${titleKey(fileTitle)}`)
-    || ctx.scores.get(`${source}:${titleKey(fileTitle.replace(/\s*\([^)]*\)\s*/g, ' '))}`);
+  const { file: scoreFile, candidates } = findScore(titleFromFilename(path.basename(file)), ctx.scores[source] || [], [song.title]);
   try {
     song.files = await saveSlides(song._id, {
       buffer, originalName: path.basename(file), contentType: 'application/vnd.ms-powerpoint',
     }, analyzed.images);
     if (scoreFile) {
-      const scoreBuffer = await fs.readFile(scoreFile);
-      const isPdf = /\.pdf$/i.test(scoreFile);
-      song.files.score = await saveScore(song._id, {
-        buffer: isPdf ? scoreBuffer : await convertToPdf(scoreBuffer, path.basename(scoreFile)),
-        originalName: path.basename(scoreFile).replace(/\.pptx?$/i, '.pdf'),
-        contentType: 'application/pdf',
-      });
+      song.files.score = await saveScore(song._id, await readScore(scoreFile));
     } else {
-      warnings.push('No full score found.');
+      warnings.push(candidates
+        ? `No full score attached - several could be it: ${candidates.map((c) => path.basename(c)).join(' | ')}`
+        : 'No full score found.');
     }
     song.flags = flags;
     song.importInfo = {
@@ -262,12 +302,27 @@ async function importOne({ source, file }, ctx) {
   return { song, warnings, rel };
 }
 
+async function saveReport(report, kind) {
+  const dir = path.join(process.env.SONGS_DIR || 'data/songs', 'import-reports');
+  await fs.mkdir(dir, { recursive: true });
+  const reportFile = path.join(dir, `${kind}-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`);
+  await fs.writeFile(reportFile, report);
+  console.log(`\nReport saved to ${reportFile}`);
+}
+
 async function main() {
   await mongoose.connect(process.env.MONGO_URI);
   const started = Date.now();
+  if (options['fill-scores']) {
+    const report = await fillScores(await scoreIndex());
+    console.log(`\n${report}`);
+    await saveReport(report, 'scores');
+    await mongoose.disconnect();
+    return;
+  }
   const [bySource, scores, index, alternates] = await Promise.all([slideFiles(), scoreIndex(), songbookIndex(), alternateTitles()]);
   const counts = Object.fromEntries(Object.entries(bySource).map(([k, v]) => [k, v.length]));
-  console.log(`Found slide files: ${JSON.stringify(counts)}; ${scores.size} full scores; ${index.length} SFP index entries; ${alternates.size} shortcut(s).`);
+  console.log(`Found slide files: ${JSON.stringify(counts)}; ${Object.values(scores).reduce((n, l) => n + l.length, 0)} full scores; ${index.length} SFP index entries; ${alternates.size} shortcut(s).`);
 
   let chosen = choose(bySource);
   if (!FORCE) {
@@ -318,11 +373,7 @@ async function main() {
   ];
   const report = lines.join('\n');
   console.log(`\n${report}`);
-  const dir = path.join(process.env.SONGS_DIR || 'data/songs', 'import-reports');
-  await fs.mkdir(dir, { recursive: true });
-  const reportFile = path.join(dir, `import-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`);
-  await fs.writeFile(reportFile, report);
-  console.log(`\nReport saved to ${reportFile}`);
+  await saveReport(report, 'import');
   await mongoose.disconnect();
 }
 
