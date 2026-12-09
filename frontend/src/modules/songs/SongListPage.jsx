@@ -2,6 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { listSongs, getKeywords } from './api/songs';
 
+// Short collection names, shown only when two songs share a title.
+const SHORT_SOURCES = { sfp: 'Book', traditional: 'Traditional', contemporary: 'Contemporary', other: 'Other' };
+const titleKey = (title) => title.toLowerCase().replace(/[^a-z0-9]/g, '');
+
 const FILTERS = [
   ['all', 'All songs'],
   ['book', 'In the book'],
@@ -78,6 +82,12 @@ export default function SongListPage() {
     return list;
   }, [data, sort]);
 
+  const sharedTitles = useMemo(() => {
+    const counts = new Map();
+    for (const song of songs) counts.set(titleKey(song.title), (counts.get(titleKey(song.title)) || 0) + 1);
+    return new Set([...counts].filter(([, n]) => n > 1).map(([key]) => key));
+  }, [songs]);
+
   return (
     <div className="songs-page">
       <div className="songs-toolbar">
@@ -122,6 +132,9 @@ export default function SongListPage() {
               <span className="song-row-main">
                 <span className="song-row-title">
                   {song.title}
+                  {sharedTitles.has(titleKey(song.title)) && (
+                    <span className="source-pill">{SHORT_SOURCES[song.source]}</span>
+                  )}
                   {song.unverifiedCount > 0 && (
                     <span className="unverified-dot" title={`${song.unverifiedCount} field${song.unverifiedCount > 1 ? 's' : ''} not verified yet`} />
                   )}

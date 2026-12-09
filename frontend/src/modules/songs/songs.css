@@ -133,8 +133,9 @@
 .song-row-title {
   color: var(--text-h);
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 
 .song-row-first-line,
@@ -149,6 +150,15 @@
   background: var(--accent-bg);
   color: var(--text-h);
   font-weight: 600;
+}
+
+.source-pill {
+  font-size: 0.7rem;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text);
+  white-space: nowrap;
 }
 
 .unverified-dot {
