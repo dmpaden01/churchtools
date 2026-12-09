@@ -11,24 +11,49 @@ export function frequency(note) {
 }
 
 let ctx = null;
+let output = null;
 
-// Starts a tone; returns a function that stops it. A soft attack/release
-// avoids clicks; a sine plus a little triangle sounds like a pitch pipe.
-export function startTone(freq) {
+// Everything goes through a limiter so the louder level can't clip.
+function getOutput() {
   ctx ||= new (window.AudioContext || window.webkitAudioContext)();
+  if (!output) {
+    output = ctx.createDynamicsCompressor();
+    output.threshold.value = -6;
+    output.knee.value = 6;
+    output.ratio.value = 12;
+    output.attack.value = 0.003;
+    output.release.value = 0.1;
+    output.connect(ctx.destination);
+  }
+  return output;
+}
+
+// Starts a tone; returns a function that stops it. Phone speakers are weak
+// at these pitches, so besides the fundamental (sine) there's a softened
+// sawtooth for a reedy, pitch-pipe sound - its harmonics carry far better
+// on small speakers without changing the pitch heard. Soft attack/release
+// avoids clicks.
+export function startTone(freq) {
+  const out = getOutput();
   if (ctx.state === 'suspended') ctx.resume();
   const now = ctx.currentTime;
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0, now);
-  gain.gain.linearRampToValueAtTime(0.35, now + 0.03);
-  gain.connect(ctx.destination);
-  const oscillators = [['sine', 1], ['triangle', 0.35]].map(([type, level]) => {
+  gain.gain.linearRampToValueAtTime(0.9, now + 0.03);
+  gain.connect(out);
+
+  const tone = ctx.createBiquadFilter(); // takes the edge off the sawtooth
+  tone.type = 'lowpass';
+  tone.frequency.value = Math.min(4000, freq * 8);
+  tone.connect(gain);
+
+  const oscillators = [['sine', 0.7, gain], ['sawtooth', 0.45, tone]].map(([type, level, dest]) => {
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = type;
     osc.frequency.value = freq;
     g.gain.value = level;
-    osc.connect(g).connect(gain);
+    osc.connect(g).connect(dest);
     osc.start(now);
     return osc;
   });
