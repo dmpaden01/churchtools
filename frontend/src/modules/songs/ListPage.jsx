@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
-  getList, saveList, publishList, deleteList, getServiceItems, listNames, listTitle,
+  getList, createList, saveList, publishList, deleteList, getServiceItems, listNames, listTitle, nextSunday,
 } from './api/lists';
 import { getSong, fileUrl } from './api/songs';
 import SongPicker from './components/SongPicker';
@@ -70,11 +70,18 @@ export default function ListPage() {
     setDraft({ date: data.date, name: data.name, items: data.items });
   }, []);
 
+  // /songs/lists/new: an unsaved list for the coming Sunday; it's created
+  // on the first Save or Publish, so walking away leaves no empty draft.
+  const isNew = id === 'new';
   useEffect(() => {
-    getList(id).then(load).catch((err) => setError(err.message));
+    if (isNew) {
+      load({ date: nextSunday(), name: 'Sunday AM', items: [], status: 'draft', canEdit: true, canDelete: false, isNew: true });
+    } else {
+      getList(id).then(load).catch((err) => setError(err.message));
+    }
     getServiceItems().then(setServiceItems).catch(() => {});
     listNames().then(setNames).catch(() => {});
-  }, [id, load]);
+  }, [id, isNew, load]);
 
   const { listRef, handleProps, itemStyle, dragging } = useDragSort((from, to) => setDraft((d) => {
     const items = [...d.items];
@@ -82,7 +89,7 @@ export default function ListPage() {
     return { ...d, items };
   }));
 
-  const dirty = Boolean(list && draft && JSON.stringify([draft.date, draft.name, draft.items.map((i) => [i.kind, i.song?._id, i.label, i.note])])
+  const dirty = Boolean(list?.isNew && draft?.items.length) || Boolean(list && draft && JSON.stringify([draft.date, draft.name, draft.items.map((i) => [i.kind, i.song?._id, i.label, i.note])])
     !== JSON.stringify([list.date, list.name, list.items.map((i) => [i.kind, i.song?._id, i.label, i.note])]));
 
   // Warn before leaving with unsaved changes.
@@ -120,13 +127,16 @@ export default function ListPage() {
   const addItem = (item) => setItems((items) => [...items, { _id: `new-${Date.now()}-${Math.random()}`, note: '', ...item }]);
 
   const save = async () => {
-    const saved = await saveList(list._id, {
+    let target = list;
+    if (list.isNew) target = await createList(draft.date, draft.name);
+    const saved = await saveList(target._id, {
       date: draft.date,
       name: draft.name,
-      updatedAt: list.updatedAt,
+      updatedAt: target.updatedAt,
       items: draft.items.map((i) => ({ kind: i.kind, song: i.song?._id, label: i.label, note: i.note })),
     });
     load(saved);
+    if (list.isNew) navigate(`/songs/lists/${saved._id}`, { replace: true });
     return saved;
   };
 
@@ -144,8 +154,8 @@ export default function ListPage() {
   };
 
   const publish = () => run(async () => {
-    if (dirty) await save();
-    const result = await publishList(list._id);
+    const current = dirty || list.isNew ? await save() : list;
+    const result = await publishList(current._id);
     load(result.list);
     const sent = result.emailNote
       || `Emailed to ${result.emailedTo.length === 1 ? result.emailedTo[0] : `${result.emailedTo.length} slides builders`}.`;
@@ -167,6 +177,7 @@ export default function ListPage() {
         <StatusBadge status={dirty && list.status === 'published' ? 'changed' : list.status} />
       </div>
       <p className="field-hint">
+        {list.isNew && 'New list - not saved yet. '}
         {list.updatedByName && `Last changed by ${list.updatedByName}, ${formatWhen(list.updatedAt)}.`}
         {list.published && ` Published by ${list.published.byName}, ${formatWhen(list.published.at)}.`}
       </p>

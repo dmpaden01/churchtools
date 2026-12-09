@@ -1,47 +1,7 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useOutletContext } from 'react-router-dom';
-import { listLists, listNames, createList, listTitle, nextSunday, today } from './api/lists';
+import { Link, useOutletContext } from 'react-router-dom';
+import { listLists, listTitle, today } from './api/lists';
 import StatusBadge from './components/StatusBadge';
-
-function NewListForm({ onCancel }) {
-  const navigate = useNavigate();
-  const [date, setDate] = useState(nextSunday());
-  const [name, setName] = useState('Sunday AM');
-  const [names, setNames] = useState([]);
-  const [error, setError] = useState(null);
-  const [busy, setBusy] = useState(false);
-
-  useEffect(() => { listNames().then(setNames).catch(() => {}); }, []);
-
-  return (
-    <form
-      className="new-list-form"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setBusy(true);
-        try {
-          const list = await createList(date, name);
-          navigate(`/songs/lists/${list._id}`);
-        } catch (err) {
-          setError(err.message);
-          setBusy(false);
-        }
-      }}
-    >
-      {error && <div className="form-error">{error}</div>}
-      <label>Date <input type="date" value={date} onChange={(e) => setDate(e.target.value)} required /></label>
-      <label>
-        Service
-        <input list="list-names" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Sunday AM" />
-        <datalist id="list-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
-      </label>
-      <div className="form-actions">
-        <button type="submit" className="primary-btn" disabled={busy}>Create list</button>
-        <button type="button" className="secondary-btn" onClick={onCancel}>Cancel</button>
-      </div>
-    </form>
-  );
-}
 
 function ListRows({ lists }) {
   return (
@@ -67,7 +27,6 @@ export default function ListsPage() {
   const { meta } = useOutletContext();
   const [lists, setLists] = useState(null);
   const [error, setError] = useState(null);
-  const [creating, setCreating] = useState(false);
   const [showAllPast, setShowAllPast] = useState(false);
 
   useEffect(() => {
@@ -82,11 +41,8 @@ export default function ListsPage() {
     <div className="lists-page">
       <div className="lists-head">
         <h2>Song lists</h2>
-        {meta.canVerify && !creating && (
-          <button type="button" className="primary-btn" onClick={() => setCreating(true)}>+ New list</button>
-        )}
+        {meta.canVerify && <Link to="/songs/lists/new" className="primary-btn">+ New list</Link>}
       </div>
-      {creating && <NewListForm onCancel={() => setCreating(false)} />}
       {error && <div className="form-error">{error}</div>}
       {!lists && !error && <p className="family-search-status">Loading...</p>}
       {lists && (

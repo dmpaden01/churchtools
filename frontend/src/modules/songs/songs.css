@@ -978,3 +978,8 @@
 .danger-link {
   color: #dc2626;
 }
+
+a.primary-btn {
+  display: inline-block;
+  text-decoration: none;
+}
