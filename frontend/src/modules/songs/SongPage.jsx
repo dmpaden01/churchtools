@@ -30,6 +30,7 @@ function FieldRow({ field, song, meta, busy, onVerify, onUnverify }) {
       <div className="song-field-label">{meta.fieldLabels[field]}</div>
       <div className="song-field-value">
         {value ?? <span className="field-empty">Not set</span>}
+        {field === 'ccliNumber' && !entry && song.ccliNote && <div className="field-note">{song.ccliNote}</div>}
       </div>
       <div className="song-field-status">
         {entry ? (

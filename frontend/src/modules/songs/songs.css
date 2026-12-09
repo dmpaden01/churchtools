@@ -276,6 +276,12 @@
   overflow-wrap: anywhere;
 }
 
+.field-note {
+  font-size: 0.8rem;
+  color: var(--amber);
+  margin-top: 2px;
+}
+
 .song-field-status {
   display: flex;
   align-items: center;

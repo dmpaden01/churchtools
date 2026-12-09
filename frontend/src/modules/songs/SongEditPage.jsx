@@ -119,7 +119,22 @@ export default function SongEditPage() {
           {can('ccliNumber') && (
             <div className="field-group">
               <label htmlFor="ccli">CCLI number</label>
-              <input id="ccli" value={form.ccliNumber} onChange={set('ccliNumber')} />
+              <input
+                id="ccli"
+                inputMode="numeric"
+                value={form.ccliNumber === meta.publicDomain ? '' : form.ccliNumber}
+                onChange={set('ccliNumber')}
+                disabled={form.ccliNumber === meta.publicDomain}
+                placeholder={form.ccliNumber === meta.publicDomain ? 'Public domain' : ''}
+              />
+              <label className="checkbox-row">
+                <input
+                  type="checkbox"
+                  checked={form.ccliNumber === meta.publicDomain}
+                  onChange={(e) => setForm((prev) => ({ ...prev, ccliNumber: e.target.checked ? meta.publicDomain : '' }))}
+                />
+                Public domain
+              </label>
             </div>
           )}
         </div>

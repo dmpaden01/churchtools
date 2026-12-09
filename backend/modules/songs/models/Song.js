@@ -50,7 +50,11 @@ const songSchema = new Schema(
 
     authors: { type: String, trim: true, default: '' },
     copyright: { type: String, trim: true, default: '' },
+    // A CCLI song number, or "Public domain".
     ccliNumber: { type: String, trim: true, default: '' },
+    // Why "Public domain" was suggested (e.g. "No copyright notice; ...
+    // died 1918"), shown to whoever verifies it. Cleared once verified.
+    ccliNote: { type: String, default: '' },
     key: { type: String, default: '' },
     firstNote: { type: String, default: '' },
     keywords: { type: [String], default: [] },

@@ -5,7 +5,7 @@ import path from 'path';
 import Song from '../models/Song.js';
 import { requireAnyPermission, requirePermission, hasPermission } from '../../../core/middleware/auth.js';
 import {
-  VERIFIED_FIELDS, FIELD_LABELS, LEADER_FIELDS, ADMIN_FIELDS, KEYS, FIRST_NOTES, SOURCES,
+  VERIFIED_FIELDS, FIELD_LABELS, LEADER_FIELDS, ADMIN_FIELDS, KEYS, FIRST_NOTES, SOURCES, PUBLIC_DOMAIN,
 } from '../fields.js';
 import { analyzeSlides, SLIDE_FIELDS } from '../utils/buildSong.js';
 import {
@@ -72,6 +72,7 @@ router.get('/meta', (req, res) => {
     keys: KEYS,
     firstNotes: FIRST_NOTES,
     sources: SOURCES,
+    publicDomain: PUBLIC_DOMAIN,
     editable: isSongAdmin(req) ? ADMIN_FIELDS : canLead(req) ? LEADER_FIELDS : [],
     canVerify: canLead(req),
     canAdmin: isSongAdmin(req),
@@ -259,6 +260,12 @@ function cleanValue(field, value) {
     if (value && !FIRST_NOTES.includes(value)) throw new Error('Choose a first note from the list.');
     return value || '';
   }
+  if (field === 'ccliNumber') {
+    const text = String(value ?? '').trim();
+    if (!text || text.toLowerCase() === PUBLIC_DOMAIN.toLowerCase()) return text ? PUBLIC_DOMAIN : '';
+    if (!/^\d{1,9}$/.test(text)) throw new Error('A CCLI number is digits only (or choose Public domain).');
+    return text;
+  }
   if (field === 'source') {
     if (!SOURCES[value]) throw new Error('Unknown collection.');
     return value;
@@ -296,6 +303,7 @@ router.put('/:id', requirePermission('songs.leader'), async (req, res) => {
         song.firstLine = firstLyricLine(value);
         song.lowConfidenceWords = [];
       }
+      if (field === 'ccliNumber') song.ccliNote = '';
     }
     song.updatedByName = req.user.name;
     await song.save();
@@ -313,6 +321,7 @@ router.post('/:id/verify', requirePermission('songs.leader'), async (req, res) =
   if (!fields.length) return res.status(400).json({ error: 'Nothing to verify.' });
   for (const field of fields) song.verified.set(field, verificationEntry(req));
   if (fields.includes('lyrics')) song.lowConfidenceWords = [];
+  if (fields.includes('ccliNumber')) song.ccliNote = '';
   await song.save();
   res.json(song);
 });

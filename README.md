@@ -129,6 +129,8 @@ The song library: each song has its PowerPoint slides (shown in the browser as p
   #   --pick "title|other"  specific files   --limit N   --concurrency N   --force (re-import)
   ```
 
+  **Public domain:** the CCLI number field can say "Public domain". `node modules/songs/scripts/suggestPublicDomain.js [--apply]` suggests it for book/traditional songs with no copyright notice on the slides (Taylor Publications prints one for every song still in copyright) or only pre-1931 notice years, using writers' life dates from the slides or Wikidata (lookups cached; throttled to one a second). Each suggestion stays unverified, with a "Strong: ..." or "Check: ..." note saying why.
+
   Songs go into three collections: Songs of Faith & Praise, Traditional and Contemporary ("Other Contemporary Hymns" are filed as Contemporary). Only songs from the Songs of Faith & Praise folder get a song number (checked against `SFP index.xls`); numbers on other slides are ignored. Arrangements from publishers other than Taylor Publications are marked in the title, e.g. "Oceans (Acappella)". Already-imported files are skipped, so it can be re-run. A report is saved under `import-reports/` on the songs volume.
 
 ## Features

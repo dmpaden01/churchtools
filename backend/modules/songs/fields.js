@@ -21,6 +21,9 @@ export const ADMIN_FIELDS = [
   'title', 'alternateTitles', 'songNumber', 'source', 'authors', 'copyright', 'ccliNumber', ...LEADER_FIELDS,
 ];
 
+// The CCLI number field's value for songs that are out of copyright.
+export const PUBLIC_DOMAIN = 'Public domain';
+
 const NOTE_NAMES = ['C', 'C#', 'Db', 'D', 'D#', 'Eb', 'E', 'F', 'F#', 'Gb', 'G', 'G#', 'Ab', 'A', 'A#', 'Bb', 'B'];
 export const FIRST_NOTES = NOTE_NAMES;
 export const KEYS = [...NOTE_NAMES, ...NOTE_NAMES.map((n) => `${n}m`)];
