@@ -694,8 +694,21 @@
   color: var(--text);
 }
 
-.list-index-row:hover {
+/* Amber: saved but not published (draft, or changes not sent). Green:
+   published. */
+.list-index-row.is-draft,
+.list-index-row.is-changed {
+  background: var(--amber-bg);
+  border-color: var(--amber-border);
+}
+
+.list-index-row.is-published {
   background: var(--accent-bg);
+  border-color: var(--accent-border);
+}
+
+.list-index-row:hover {
+  filter: brightness(0.97);
 }
 
 .list-index-title {

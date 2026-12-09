@@ -239,8 +239,12 @@ export default function ListPage() {
     load(result.list);
     const sent = result.emailNote
       || `Emailed to ${result.emailedTo.length === 1 ? result.emailedTo[0] : `${result.emailedTo.length} slides builders`}.`;
-    if (result.emailError) setError(result.emailError);
-    else setMessage(`Published. ${sent}`);
+    if (result.emailError) {
+      setError(result.emailError);
+    } else {
+      // Back to the lists, with the confirmation shown there.
+      navigate('/songs/lists', { state: { flash: `Published ${listTitle(result.list)}. ${sent}` } });
+    }
   });
 
   return (

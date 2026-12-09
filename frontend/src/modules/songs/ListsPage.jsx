@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useOutletContext } from 'react-router-dom';
+import { Link, useLocation, useOutletContext } from 'react-router-dom';
 import { listLists, listTitle, today } from './api/lists';
 import StatusBadge from './components/StatusBadge';
 
@@ -8,7 +8,7 @@ function ListRows({ lists }) {
     <ul className="list-index">
       {lists.map((l) => (
         <li key={l._id}>
-          <Link to={`/songs/lists/${l._id}`} className="list-index-row">
+          <Link to={`/songs/lists/${l._id}`} className={`list-index-row is-${l.status}`}>
             <span className="list-index-title">{listTitle(l)}</span>
             <StatusBadge status={l.status} />
             <span className="list-index-meta">
@@ -28,6 +28,7 @@ export default function ListsPage() {
   const [lists, setLists] = useState(null);
   const [error, setError] = useState(null);
   const [showAllPast, setShowAllPast] = useState(false);
+  const flash = useLocation().state?.flash;
 
   useEffect(() => {
     listLists().then(setLists).catch((err) => setError(err.message));
@@ -43,6 +44,7 @@ export default function ListsPage() {
         <h2>Song lists</h2>
         {meta.canVerify && <Link to="/songs/lists/new" className="primary-btn">+ New list</Link>}
       </div>
+      {flash && <div className="form-success">{flash}</div>}
       {error && <div className="form-error">{error}</div>}
       {!lists && !error && <p className="family-search-status">Loading...</p>}
       {lists && (
