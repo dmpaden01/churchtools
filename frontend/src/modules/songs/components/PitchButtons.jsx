@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { frequency, startTone } from './pitch';
+import useOctave from './useOctave';
 
 // Press and hold to play; release (or slide off) to stop.
 function HoldButton({ note, icon, label, kind }) {
   const stop = useRef(null);
   const button = useRef(null);
   const [playing, setPlaying] = useState(false);
-  const freq = frequency(note);
+  const freq = frequency(note, useOctave());
   useEffect(() => () => stop.current?.(), []);
 
   // Android Chrome recognises a held finger as a "long press" and vibrates

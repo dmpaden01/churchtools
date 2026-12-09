@@ -7,6 +7,7 @@ import SlideViewer from './components/SlideViewer';
 import Lyrics from './components/Lyrics';
 import FieldEditor from './components/FieldEditor';
 import PitchButtons from './components/PitchButtons';
+import OctaveToggle from './components/OctaveToggle';
 
 const formatDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
@@ -244,7 +245,10 @@ export default function SongPage() {
       )}
 
       <section className="song-section">
-        <h3>Details</h3>
+        <div className="song-details-head">
+          <h3>Details</h3>
+          {(song.key || song.firstNote) && <OctaveToggle />}
+        </div>
         <div className="song-fields">
           {otherFields.map((field) => (
             <FieldRow

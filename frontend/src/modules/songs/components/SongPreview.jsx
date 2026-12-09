@@ -3,6 +3,7 @@ import { getSong, slideImageUrls } from '../api/songs';
 import SlideViewer from './SlideViewer';
 import Lyrics from './Lyrics';
 import PitchButtons from './PitchButtons';
+import OctaveToggle from './OctaveToggle';
 
 const keyLabel = (k) => (k.endsWith('m') ? `${k.slice(0, -1)} minor` : `${k} major`);
 
@@ -46,7 +47,9 @@ export default function SongPreview({ songId, onClose, onAdd, closeLabel = 'Clos
             {' · '}
             <a href={`/songs/${song._id}`} target="_blank" rel="noreferrer">Open song page ↗</a>
           </p>
-          <PitchButtons song={song} />
+          {(song.key || song.firstNote) && (
+            <div className="song-preview-pitch"><PitchButtons song={song} /><OctaveToggle /></div>
+          )}
           <SlideViewer urls={slideImageUrls(song)} title={song.title} />
           <details className="song-preview-lyrics">
             <summary>Lyrics</summary>
