@@ -32,7 +32,10 @@ let active = 0;
 // 30s without a note the context sleeps.
 function context() {
   if (!ctx) {
-    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
+    // 'balanced' rather than the smallest buffers: a little more delay (a
+    // few ms - fine for a pitch pipe) but far less chance of the crackle a
+    // busy phone makes when the audio briefly runs dry.
+    ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'balanced' });
     const keepAlive = ctx.createOscillator();
     const silent = ctx.createGain();
     silent.gain.value = 0;
@@ -47,9 +50,25 @@ function scheduleSleep() {
   idleTimer = setTimeout(() => { if (!active && ctx?.state === 'running') ctx.suspend(); }, IDLE_MS);
 }
 
+// Holds the gain where it is right now, cancelling anything scheduled
+// after (cancelAndHoldAtTime where supported, e.g. not older Firefox).
+function holdAt(param, t) {
+  if (param.cancelAndHoldAtTime) {
+    param.cancelAndHoldAtTime(t);
+  } else {
+    const value = param.value;
+    param.cancelScheduledValues(t);
+    param.setValueAtTime(value, t);
+  }
+}
+
 function play(c, freq) {
   const start = c.currentTime + 0.015; // a moment of headroom
   const gain = c.createGain();
+  // A gain node starts at full volume, so set silence first: otherwise a
+  // release before `start` (a quick tap) cancels the fade-in and the note
+  // bursts out at full level - a click and distortion.
+  gain.gain.value = 0;
   gain.gain.setValueAtTime(0, start);
   gain.gain.setTargetAtTime(LEVEL, start, 0.012); // smooth fade-in (~40ms)
   gain.connect(c.destination);
@@ -67,14 +86,28 @@ function play(c, freq) {
     osc.start(start);
     return osc;
   });
-  return () => {
+  let stopped = false;
+  // quick: a fast fade, used when another note takes over.
+  return (quick = false) => {
+    if (stopped) return;
+    stopped = true;
     const t = c.currentTime;
-    gain.gain.cancelScheduledValues(t);
-    gain.gain.setValueAtTime(gain.gain.value, t);
-    gain.gain.setTargetAtTime(0, t, 0.02); // smooth fade-out
-    oscillators.forEach((osc) => osc.stop(t + 0.2));
+    if (t <= start) {
+      // Released before it began: never let it sound.
+      gain.gain.cancelScheduledValues(0);
+      gain.gain.setValueAtTime(0, 0);
+      oscillators.forEach((osc) => osc.stop(start + 0.01));
+      return;
+    }
+    holdAt(gain.gain, t);
+    gain.gain.setTargetAtTime(0, t, quick ? 0.006 : 0.02); // smooth fade-out
+    oscillators.forEach((osc) => osc.stop(t + (quick ? 0.06 : 0.2)));
   };
 }
+
+// One note at a time, like a single pitch pipe: a new note quickly fades
+// out any that's still sounding, so two can't add up and distort.
+let sounding = null;
 
 // Starts a tone; returns a function that stops it. If the audio is still
 // waking up, the tone starts once it's ready (or not at all if the button
@@ -85,7 +118,12 @@ export function startTone(freq) {
   active++;
   let stopTone = null;
   let released = false;
-  const begin = () => { if (!released) stopTone = play(c, freq); };
+  const begin = () => {
+    if (released) return;
+    sounding?.(true);
+    stopTone = play(c, freq);
+    sounding = stopTone;
+  };
   if (c.state === 'running') begin();
   else c.resume().then(begin, () => {});
   return () => {
@@ -93,6 +131,7 @@ export function startTone(freq) {
     released = true;
     active--;
     stopTone?.();
+    if (sounding === stopTone) sounding = null;
     scheduleSleep();
   };
 }
