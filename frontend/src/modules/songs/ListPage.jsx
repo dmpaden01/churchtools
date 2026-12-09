@@ -11,16 +11,19 @@ import useDragSort from './components/useDragSort';
 const formatWhen = (iso) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const keyLabel = (k) => (k ? (k.endsWith('m') ? `${k.slice(0, -1)} minor` : k) : null);
 
-// Key / first note / slides for a song entry.
-function SongDetails({ song }) {
+// Key / first note for a song entry; slides/score links only where asked
+// (the read-only view - in the editor the song's own page has them).
+function SongDetails({ song, showFiles = false }) {
   if (song.missing) return <span className="field-hint">This song has been deleted from the library.</span>;
+  const hasFiles = showFiles && (song.files?.slides || song.files?.score);
+  if (!song.key && !song.firstNote && !hasFiles) return null;
   const bits = [song.key && `Key ${keyLabel(song.key)}`, song.firstNote && `starts on ${song.firstNote}`].filter(Boolean);
   return (
     <span className="list-item-details">
       {bits.join(', ')}
-      {bits.length > 0 && song.files?.slides && ' · '}
-      {song.files?.slides && <a href={fileUrl(song, song.files.slides.filename, true)}>Slides</a>}
-      {song.files?.score && <> · <a href={fileUrl(song, song.files.score.filename)} target="_blank" rel="noreferrer">Score</a></>}
+      {showFiles && bits.length > 0 && song.files?.slides && ' · '}
+      {showFiles && song.files?.slides && <a href={fileUrl(song, song.files.slides.filename, true)}>Slides</a>}
+      {showFiles && song.files?.score && <> · <a href={fileUrl(song, song.files.score.filename)} target="_blank" rel="noreferrer">Score</a></>}
     </span>
   );
 }
@@ -44,7 +47,7 @@ function ListView({ list }) {
         <li key={item._id} className={`list-item is-${item.kind}`}>
           <div className="list-item-main">
             <ItemTitle item={item} />
-            {item.song && <SongDetails song={item.song} />}
+            {item.song && <SongDetails song={item.song} showFiles />}
             {item.note && <div className="list-item-note">{item.note}</div>}
           </div>
         </li>
