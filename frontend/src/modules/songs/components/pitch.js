@@ -1,28 +1,12 @@
 // Pitch-pipe tones with the Web Audio API.
 const SEMITONES = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
-// Octave preference, remembered on this device. Middle = C4-B4 (from
-// middle C up); low and high are an octave either side.
-export const OCTAVES = { low: 'Low', middle: 'Middle', high: 'High' };
-const OCTAVE_SHIFT = { low: -1, middle: 0, high: 1 };
-const STORAGE_KEY = 'songs.pitchOctave';
+// Each song stores which octave its pitches play in: middle = from middle
+// C up (C4-B4), high = an octave above.
+const OCTAVE_SHIFT = { middle: 0, high: 1 };
 
-export function getOctave() {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY);
-    return OCTAVES[value] ? value : 'middle';
-  } catch {
-    return 'middle';
-  }
-}
-
-export function setOctave(value) {
-  try { localStorage.setItem(STORAGE_KEY, value); } catch { /* not remembered */ }
-  window.dispatchEvent(new Event('pitchoctave'));
-}
-
-// "F#" / "Bb" / "Dm" -> frequency in the chosen octave.
-export function frequency(note, octave = getOctave()) {
+// "F#" / "Bb" / "Dm" -> frequency in the song's octave.
+export function frequency(note, octave = 'middle') {
   const m = /^([A-G])([#b]?)/.exec(note || '');
   if (!m) return null;
   let n = SEMITONES[m[1]] + (m[2] === '#' ? 1 : m[2] === 'b' ? -1 : 0);

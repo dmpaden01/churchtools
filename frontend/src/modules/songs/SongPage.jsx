@@ -247,7 +247,9 @@ export default function SongPage() {
       <section className="song-section">
         <div className="song-details-head">
           <h3>Details</h3>
-          {(song.key || song.firstNote) && <OctaveToggle />}
+          {(song.key || song.firstNote) && (
+            <OctaveToggle song={song} canEdit={meta.editable.includes('pitchOctave')} onChange={setSong} />
+          )}
         </div>
         <div className="song-fields">
           {otherFields.map((field) => (

@@ -9,7 +9,6 @@ import StatusBadge from './components/StatusBadge';
 import useDragSort from './components/useDragSort';
 import SongPreview from './components/SongPreview';
 import PitchButtons from './components/PitchButtons';
-import OctaveToggle from './components/OctaveToggle';
 import useBackClose from './components/useBackClose';
 
 const contents = (x) => JSON.stringify([x.date, x.name, x.items.map((i) => [i.kind, i.song?._id, i.label, i.note])]);
@@ -55,12 +54,9 @@ function ItemTitle({ item, onPreview }) {
 }
 
 // Read-only list (slides builders, and the published version).
-const hasPitch = (items) => items.some((i) => i.song && (i.song.key || i.song.firstNote));
-
 function ListView({ list }) {
   return (
     <>
-    {hasPitch(list.items) && <div className="list-octave"><OctaveToggle /></div>}
     <ol className="list-items is-readonly">
       {list.items.map((item) => (
         <li key={item._id} className={`list-item is-${item.kind}`}>
@@ -276,7 +272,6 @@ export default function ListPage() {
       {error && <div className="form-error">{error}</div>}
       {message && <div className="form-success">{message}</div>}
 
-      {hasPitch(draft.items) && <div className="list-octave"><OctaveToggle /></div>}
       <ol className={`list-items${dragging !== null ? ' is-sorting' : ''}`} ref={listRef}>
         {draft.items.map((item, index) => (
           <li
@@ -360,7 +355,16 @@ export default function ListPage() {
         <div className="picker-overlay" onClick={(e) => { if (e.target === e.currentTarget) setPreviewId(null); }}>
           <div className="picker" role="dialog" aria-modal="true" aria-label="Song preview">
             <div className="picker-preview">
-              <SongPreview songId={previewId} closeLabel="Back to the list" onClose={() => setPreviewId(null)} />
+              <SongPreview
+                songId={previewId}
+                closeLabel="Back to the list"
+                onClose={() => setPreviewId(null)}
+                onSongChange={(updated) => {
+                  const merge = (items) => items.map((i) => (i.song?._id === updated._id ? { ...i, song: { ...i.song, pitchOctave: updated.pitchOctave, key: updated.key, firstNote: updated.firstNote } } : i));
+                  setList((l) => ({ ...l, items: merge(l.items) }));
+                  setDraft((d) => ({ ...d, items: merge(d.items) }));
+                }}
+              />
             </div>
           </div>
         </div>

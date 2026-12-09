@@ -5,7 +5,7 @@ import path from 'path';
 import Song from '../models/Song.js';
 import { requireAnyPermission, requirePermission, hasPermission } from '../../../core/middleware/auth.js';
 import {
-  VERIFIED_FIELDS, FIELD_LABELS, LEADER_FIELDS, ADMIN_FIELDS, KEYS, FIRST_NOTES, SOURCES, PUBLIC_DOMAIN,
+  VERIFIED_FIELDS, FIELD_LABELS, LEADER_FIELDS, ADMIN_FIELDS, KEYS, FIRST_NOTES, SOURCES, PUBLIC_DOMAIN, PITCH_OCTAVES,
 } from '../fields.js';
 import { analyzeSlides, SLIDE_FIELDS } from '../utils/buildSong.js';
 import {
@@ -317,6 +317,10 @@ function cleanValue(field, value) {
     if (!text || text.toLowerCase() === PUBLIC_DOMAIN.toLowerCase()) return text ? PUBLIC_DOMAIN : '';
     if (!/^\d{1,9}$/.test(text)) throw new Error('A CCLI number is digits only (or choose Public domain).');
     return text;
+  }
+  if (field === 'pitchOctave') {
+    if (!PITCH_OCTAVES.includes(value)) throw new Error('Octave must be middle or high.');
+    return value;
   }
   if (field === 'source') {
     if (!SOURCES[value]) throw new Error('Unknown collection.');

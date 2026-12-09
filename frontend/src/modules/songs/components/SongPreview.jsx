@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useOutletContext } from 'react-router-dom';
 import { getSong, slideImageUrls } from '../api/songs';
 import SlideViewer from './SlideViewer';
 import Lyrics from './Lyrics';
@@ -9,9 +10,10 @@ const keyLabel = (k) => (k.endsWith('m') ? `${k.slice(0, -1)} minor` : `${k} maj
 
 // Read-only look at a song (slides, lyrics, key) without leaving the list
 // being built. `onAdd` shows an "Add to list" button (from the song search).
-export default function SongPreview({ songId, onClose, onAdd, closeLabel = 'Close' }) {
+export default function SongPreview({ songId, onClose, onAdd, onSongChange, closeLabel = 'Close' }) {
   const [song, setSong] = useState(null);
   const [error, setError] = useState(null);
+  const canEdit = Boolean(useOutletContext()?.meta?.editable.includes('pitchOctave'));
 
   useEffect(() => {
     getSong(songId).then(setSong).catch((err) => setError(err.message));
@@ -48,7 +50,10 @@ export default function SongPreview({ songId, onClose, onAdd, closeLabel = 'Clos
             <a href={`/songs/${song._id}`} target="_blank" rel="noreferrer">Open song page ↗</a>
           </p>
           {(song.key || song.firstNote) && (
-            <div className="song-preview-pitch"><PitchButtons song={song} /><OctaveToggle /></div>
+            <div className="song-preview-pitch">
+              <PitchButtons song={song} />
+              <OctaveToggle song={song} canEdit={canEdit} onChange={(updated) => { setSong(updated); onSongChange?.(updated); }} />
+            </div>
           )}
           <SlideViewer urls={slideImageUrls(song)} title={song.title} />
           <details className="song-preview-lyrics">

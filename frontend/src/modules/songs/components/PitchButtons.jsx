@@ -1,13 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { frequency, startTone } from './pitch';
-import useOctave from './useOctave';
 
 // Press and hold to play; release (or slide off) to stop.
-function HoldButton({ note, icon, label, kind }) {
+function HoldButton({ note, octave, icon, label, kind }) {
   const stop = useRef(null);
   const button = useRef(null);
   const [playing, setPlaying] = useState(false);
-  const freq = frequency(note, useOctave());
+  const freq = frequency(note, octave);
   useEffect(() => () => stop.current?.(), []);
 
   // Android Chrome recognises a held finger as a "long press" and vibrates
@@ -73,8 +72,8 @@ export default function PitchButtons({ song, only }) {
   const keyName = song.key?.endsWith('m') ? `${song.key.slice(0, -1)} minor` : `${song.key} major`;
   return (
     <span className="pitch-buttons">
-      {showKey && <HoldButton note={song.key} icon="♯♭" label={`the key note (${keyName})`} kind="key" />}
-      {showNote && <HoldButton note={song.firstNote} icon="♩" label={`the first note (${song.firstNote})`} kind="note" />}
+      {showKey && <HoldButton note={song.key} octave={song.pitchOctave} icon="♯♭" label={`the key note (${keyName})`} kind="key" />}
+      {showNote && <HoldButton note={song.firstNote} octave={song.pitchOctave} icon="♩" label={`the first note (${song.firstNote})`} kind="note" />}
     </span>
   );
 }
