@@ -60,8 +60,16 @@ router.get('/', async (req, res) => {
   }
   const usage = await usageSummary();
   const row = (s) => ({ _id: s._id, title: s.title, songNumber: s.songNumber, source: s.source, last: usage.get(String(s._id))?.last || null });
+  // For the 6- and 12-month views (which end today), how much of each
+  // song's count was recent: uses in the last 3 months, 3-6 months ago and
+  // 6-12 months ago - drawn as shaded parts of its bar.
+  const bands = (id) => {
+    if (from || to !== now || months === 3) return undefined;
+    const u = usage.get(id) || { n3: 0, n6: 0, n12: 0 };
+    return months === 6 ? [u.n3, u.n6 - u.n3] : [u.n3, u.n6 - u.n3, u.n12 - u.n6];
+  };
   const used = songs.filter((s) => counts.get(String(s._id)))
-    .map((s) => ({ ...row(s), count: counts.get(String(s._id)) }))
+    .map((s) => ({ ...row(s), count: counts.get(String(s._id)), bands: bands(String(s._id)) }))
     .sort((a, b) => b.count - a.count || (b.last || '').localeCompare(a.last || '') || a.title.localeCompare(b.title));
   // Songs sung before but not in this period - "time to bring it back?".
   // Never-used songs are left out (most of the library).

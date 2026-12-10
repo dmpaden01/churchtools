@@ -1486,3 +1486,194 @@ a.primary-btn {
   font-size: 0.8rem;
   color: var(--text);
 }
+
+/* Usage chart (Stats). Bands: one green ramp, darker = more recent;
+   checked for step contrast in light and dark. */
+.usage-chart {
+  --band-0: #17633a;
+  --band-1: #3d9862;
+  --band-2: #7cc095;
+  --chart-grid: var(--border);
+  position: relative;
+  margin: 4px 0 8px;
+}
+
+@media (prefers-color-scheme: dark) {
+  .usage-chart {
+    --band-0: #d4a5ff;
+    --band-1: #9b62d6;
+    --band-2: #5f3c86;
+  }
+}
+
+.usage-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin-bottom: 8px;
+  font-size: 0.82rem;
+  color: var(--text);
+}
+
+.usage-chart-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.usage-chart-legend .band {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.band-0 { background: var(--band-0); }
+.band-1 { background: var(--band-1); }
+.band-2 { background: var(--band-2); }
+
+.usage-chart-rows {
+  display: flex;
+  flex-direction: column;
+}
+
+.usage-chart-row,
+.usage-chart-axis {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.usage-chart-row {
+  padding: 3px 0;
+  border-radius: 4px;
+}
+
+.usage-chart-row.is-hover {
+  background: var(--border);
+}
+
+.usage-chart-label {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+  color: var(--text-h);
+  text-decoration: none;
+  font-size: 0.9rem;
+  line-height: 1.25;
+}
+
+.usage-chart-label span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.usage-chart-label .song-row-number {
+  flex: 0 0 auto;
+  text-align: left;
+}
+
+.usage-chart-track {
+  position: relative;
+  height: 22px;
+  margin-right: 28px; /* room for the value at the bar tip */
+}
+
+.usage-chart-grid {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  width: 1px;
+  background: var(--chart-grid);
+}
+
+.usage-chart-bar {
+  position: absolute;
+  top: 4px;
+  left: 0;
+  height: 14px;
+  display: flex;
+  gap: 2px;
+  border-radius: 0 4px 4px 0;
+  overflow: hidden;
+  cursor: default;
+  outline-offset: 2px;
+}
+
+.usage-chart-bar .band {
+  min-width: 2px;
+}
+
+.usage-chart-value {
+  position: absolute;
+  top: 1px;
+  padding-left: 6px;
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-h);
+}
+
+.usage-chart-axis {
+  margin-top: 4px;
+}
+
+.usage-chart-ticks {
+  position: relative;
+  height: 16px;
+  margin-right: 28px;
+  font-size: 0.75rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.usage-chart-ticks span {
+  position: absolute;
+  transform: translateX(-50%);
+}
+
+.usage-chart-tip {
+  position: absolute;
+  z-index: 5;
+  min-width: 170px;
+  max-width: 240px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 15%);
+  font-size: 0.82rem;
+  color: var(--text);
+  pointer-events: none;
+}
+
+.usage-chart-tip .tip-head {
+  color: var(--text-h);
+  font-weight: 600;
+  margin-bottom: 2px;
+}
+
+.stats-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 18px 0 6px;
+}
+
+.stats-heading h3 {
+  margin: 0;
+}
+
+/* Phones: song name above its bar. */
+@media (max-width: 560px) {
+  .usage-chart-row,
+  .usage-chart-axis {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .usage-chart-axis > span:first-child {
+    display: none;
+  }
+}

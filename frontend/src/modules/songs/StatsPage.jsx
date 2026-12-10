@@ -3,6 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom';
 import { getStats, getCcliReport, ccliCsvUrl, shortDate } from './api/stats';
 import { getKeywords } from './api/songs';
 import { today } from './api/lists';
+import UsageChart from './components/UsageChart';
 
 function monthsAgo(n) {
   const d = new Date();
@@ -28,6 +29,7 @@ function Usage({ meta }) {
   const [keywords, setKeywords] = useState([]);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [view, setView] = useState('chart');
 
   useEffect(() => { getKeywords().then(setKeywords).catch(() => {}); }, []);
   useEffect(() => {
@@ -68,8 +70,19 @@ function Usage({ meta }) {
             {data.services} published service{data.services === 1 ? '' : 's'} from {shortDate(data.period.from)} to {shortDate(data.period.to)}
             {' · '}{data.used.length} song{data.used.length === 1 ? '' : 's'} used
           </p>
-          <h3>Most used</h3>
-          {!data.used.length ? <p className="field-hint">No songs used in this period.</p> : (
+          <div className="stats-heading">
+            <h3>Most used</h3>
+            {data.used.length > 0 && (
+              <div className="songs-sort" role="group" aria-label="Show as">
+                {[['chart', 'Chart'], ['list', 'List']].map(([v, l]) => (
+                  <button key={v} type="button" className={view === v ? 'active' : ''} onClick={() => setView(v)}>{l}</button>
+                ))}
+              </div>
+            )}
+          </div>
+          {!data.used.length ? <p className="field-hint">No songs used in this period.</p> : view === 'chart' ? (
+            <UsageChart rows={data.used} months={period === 'custom' ? null : Number(period)} />
+          ) : (
             <ol className="stats-list">
               {data.used.map((s) => (
                 <li key={s._id}>
