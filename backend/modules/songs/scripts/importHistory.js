@@ -6,6 +6,8 @@
 //     --dates a,b      only these dates (YYYY-MM-DD) - for a pilot run
 //     --name "..."     list name (default "Imported (2025 song sheet)")
 //     --replace        re-import dates already imported (by this name)
+//     --move a=b,c=d   put a date's songs on another date (e.g. a Saturday
+//                      typed for the Sunday after)
 //
 // <file> is text with one song use per line: "Title [song number] date",
 // e.g. "Holy Holy Holy 47 2025-01-26" (the date last, YYYY-MM-DD; the
@@ -20,7 +22,7 @@ import Song from '../models/Song.js';
 import SongList from '../models/SongList.js';
 import { titleKey } from '../utils/titles.js';
 
-const VALUE_OPTIONS = new Set(['dates', 'name']);
+const VALUE_OPTIONS = new Set(['dates', 'name', 'move']);
 const options = {};
 let file;
 const argv = process.argv.slice(2);
@@ -39,6 +41,7 @@ const DRY = Boolean(options['dry-run']);
 const ONLY = options.dates ? new Set(options.dates.split(',').map((d) => d.trim())) : null;
 const NAME = options.name || 'Imported (2025 song sheet)';
 const BY = 'Admin';
+const MOVE = new Map((options.move || '').split(',').filter(Boolean).map((pair) => pair.split('=').map((d) => d.trim())));
 
 // Loose key: titleKey plus common spelling variants in hand-typed sheets.
 const loose = (t) => titleKey(t.replace(/\bOh\b/gi, 'O').replace(/[‘’]/g, "'"));
@@ -118,6 +121,7 @@ const unparsed = [];
 for (const line of text.split(/\r?\n/)) {
   if (!line.trim()) continue;
   const row = parseLine(line);
+  if (row && MOVE.has(row.date)) row.date = MOVE.get(row.date);
   if (row) rows.push(row); else unparsed.push(line.trim());
 }
 
@@ -141,6 +145,7 @@ for (const row of rows) {
 
 const dates = [...byDate.keys()].sort();
 console.log(`${rows.length} lines read, ${dates.length} dates${ONLY ? ' (filtered)' : ''}${DRY ? ' - DRY RUN, nothing saved' : ''}`);
+for (const [a, b] of MOVE) console.log(`Moved ${a} to ${b}`);
 if (unparsed.length) console.log(`\nLines not understood (${unparsed.length}):\n  ${unparsed.join('\n  ')}`);
 console.log(`\nMatched confidently: ${report.sure.length}`);
 if (options.verbose) console.log(`  ${report.sure.join('\n  ')}`);
