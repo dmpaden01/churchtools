@@ -28,12 +28,11 @@ function Usage({ meta }) {
   const [keywords, setKeywords] = useState([]);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [unusedShown, setUnusedShown] = useState(40);
 
   useEffect(() => { getKeywords().then(setKeywords).catch(() => {}); }, []);
   useEffect(() => {
     const params = period === 'custom' ? { from, to } : { months: period };
-    getStats({ ...params, source, keyword }).then((d) => { setData(d); setError(null); setUnusedShown(40); }).catch((err) => setError(err.message));
+    getStats({ ...params, source, keyword }).then((d) => { setData(d); setError(null); }).catch((err) => setError(err.message));
   }, [period, from, to, source, keyword]);
 
   return (
@@ -81,20 +80,21 @@ function Usage({ meta }) {
               ))}
             </ol>
           )}
-          <h3>Not used in this period</h3>
-          <p className="field-hint">Longest since last used first; songs never used are at the end.</p>
-          <ul className="stats-list">
-            {data.unused.slice(0, unusedShown).map((s) => (
-              <li key={s._id}>
-                <SongLink song={s} />
-                <span className="stats-last">{s.last ? `last ${shortDate(s.last)}` : 'never used'}</span>
-              </li>
-            ))}
-          </ul>
-          {data.unused.length > unusedShown && (
-            <button type="button" className="link-btn" onClick={() => setUnusedShown((n) => n + 100)}>
-              Show more ({data.unused.length - unusedShown} left)
-            </button>
+          <h3>Used before, but not in this period</h3>
+          {!data.notLately.length ? (
+            <p className="field-hint">None yet - songs show here once they&apos;ve been used, but not in the period chosen.</p>
+          ) : (
+            <>
+              <p className="field-hint">Longest since last used first.</p>
+              <ul className="stats-list">
+                {data.notLately.map((s) => (
+                  <li key={s._id}>
+                    <SongLink song={s} />
+                    <span className="stats-last">last {shortDate(s.last)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </>
       )}

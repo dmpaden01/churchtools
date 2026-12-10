@@ -37,8 +37,7 @@ router.get('/song/:id', async (req, res) => {
 });
 
 // GET /api/song-stats?months=3|6|12 or ?from=&to=[&source=][&keyword=]
-// Most used songs in the period, and songs not used in it (with when they
-// were last used, if ever).
+// Most used songs in the period, and songs used before but not in it.
 router.get('/', async (req, res) => {
   const now = today();
   const to = isDate(req.query.to) ? req.query.to : now;
@@ -64,15 +63,16 @@ router.get('/', async (req, res) => {
   const used = songs.filter((s) => counts.get(String(s._id)))
     .map((s) => ({ ...row(s), count: counts.get(String(s._id)) }))
     .sort((a, b) => b.count - a.count || (b.last || '').localeCompare(a.last || '') || a.title.localeCompare(b.title));
-  const unused = songs.filter((s) => !counts.get(String(s._id)))
+  // Songs sung before but not in this period - "time to bring it back?".
+  // Never-used songs are left out (most of the library).
+  const notLately = songs.filter((s) => !counts.get(String(s._id)) && usage.get(String(s._id))?.last)
     .map(row)
-    // Longest ago first; never used at the end.
-    .sort((a, b) => (a.last ? 0 : 1) - (b.last ? 0 : 1) || (a.last || '').localeCompare(b.last || '') || a.title.localeCompare(b.title));
+    .sort((a, b) => a.last.localeCompare(b.last) || a.title.localeCompare(b.title));
   res.json({
     period: { from: from || after, to, inclusiveFrom: Boolean(from) },
     services: services.length,
     used,
-    unused,
+    notLately,
   });
 });
 
