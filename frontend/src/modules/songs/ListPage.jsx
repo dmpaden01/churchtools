@@ -53,6 +53,20 @@ function ItemTitle({ item, onPreview }) {
   );
 }
 
+// One zip of every song's slide file, numbered in service order. (Slides
+// builders get the published version; leaders the list as saved.)
+function ZipButton({ list }) {
+  const songs = list.items.filter((i) => i.kind === 'song' && i.song?.files?.slides).length;
+  if (!songs) return null;
+  return (
+    <p className="list-zip">
+      <a className="secondary-btn" href={`/api/song-lists/${list._id}/slides.zip`}>
+        Download all slides (.zip, {songs} song{songs === 1 ? '' : 's'})
+      </a>
+    </p>
+  );
+}
+
 // Read-only list (slides builders, and the published version).
 function ListView({ list }) {
   return (
@@ -214,6 +228,7 @@ export default function ListPage() {
         <Link to="/songs/lists" className="link-btn">‹ All lists</Link>
         <h2>{listTitle(list)}</h2>
         {list.published && <p className="field-hint">Published by {list.published.byName}, {formatWhen(list.published.at)}</p>}
+        <ZipButton list={list} />
         <ListView list={list} />
       </div>
     );
@@ -269,6 +284,7 @@ export default function ListPage() {
         {list.published && ` Published by ${list.published.byName}, ${formatWhen(list.published.at)}.`}
       </p>
 
+      {!list.isNew && <ZipButton list={list} />}
       {error && <div className="form-error">{error}</div>}
       {message && <div className="form-success">{message}</div>}
 

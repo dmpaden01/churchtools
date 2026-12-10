@@ -6,6 +6,10 @@ import User from '../../../core/models/User.js';
 import { requireAnyPermission, requirePermission, hasPermission } from '../../../core/middleware/auth.js';
 import { sendEmail, siteName, escapeHtml, button } from '../../../core/utils/mailer.js';
 import { EMAIL_RE } from '../../../core/utils/email.js';
+import { promises as fs } from 'fs';
+import path from 'path';
+import { writeZip } from '../utils/zip.js';
+import { songFilePath } from '../utils/songFiles.js';
 
 const router = express.Router();
 router.use(requireAnyPermission(['songs.slides', 'songs.leader', 'songs.admin']));
@@ -125,6 +129,42 @@ router.get('/:id', async (req, res) => {
   const list = await findList(req, res);
   if (!list) return;
   res.json(await present(req, list));
+});
+
+const safeName = (text) => text.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
+
+// GET /api/song-lists/:id/slides.zip - every song's original slide file,
+// numbered in service order ("01 - 47 Holy, Holy, Holy.ppt"). Slides
+// builders get the published version; leaders the list as it is now.
+router.get('/:id/slides.zip', async (req, res) => {
+  const list = await findList(req, res);
+  if (!list) return;
+  const leader = canLead(req);
+  const items = leader ? list.items : (list.published?.items || []);
+  const songIds = items.filter((i) => i.kind === 'song' && i.song).map((i) => i.song);
+  const songs = new Map((await Song.find({ _id: { $in: songIds } }).select('title songNumber files.slides').lean()).map((s) => [String(s._id), s]));
+  const entries = [];
+  let n = 0;
+  for (const item of items) {
+    if (item.kind !== 'song') continue;
+    n++;
+    const song = songs.get(String(item.song));
+    if (!song?.files?.slides?.filename) continue;
+    const ext = path.extname(song.files.slides.filename);
+    const label = `${String(n).padStart(2, '0')} - ${song.songNumber ? `${song.songNumber} ` : ''}${safeName(song.title)}${ext}`;
+    entries.push({ name: label, read: () => fs.readFile(songFilePath(song._id, song.files.slides.filename)) });
+  }
+  if (!entries.length) return res.status(404).json({ error: 'No slides in this list yet.' });
+  const date = leader ? list.date : list.published.date;
+  const name = leader ? list.name : list.published.name;
+  res.attachment(`${date} ${safeName(name || 'Song list')} - slides.zip`);
+  res.type('application/zip');
+  try {
+    await writeZip(res, entries);
+  } catch (err) {
+    console.error('slides zip failed:', err.message);
+    res.destroy(err);
+  }
 });
 
 function cleanDate(value) {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useOutletContext } from 'react-router-dom';
-import { getSong, slideImageUrls } from '../api/songs';
+import { getSong, slideImageUrls, fileUrl } from '../api/songs';
 import SlideViewer from './SlideViewer';
 import Lyrics from './Lyrics';
 import PitchButtons from './PitchButtons';
@@ -66,6 +66,10 @@ export default function SongPreview({ songId, onClose, onAdd, closeLabel = 'Clos
             {[song.key && `Key ${keyLabel(song.key)}`, song.firstNote && `starts on ${song.firstNote}`, song.authors].filter(Boolean).join(' · ')}
             {' · '}
             <a href={`/songs/${song._id}`} target="_blank" rel="noreferrer">Open song page ↗</a>
+          </p>
+          <p className="song-preview-downloads">
+            {song.files?.slides && <a className="secondary-btn" href={fileUrl(song, song.files.slides.filename, true)}>Download slides</a>}
+            {song.files?.score && <a className="secondary-btn" href={fileUrl(song, song.files.score.filename)} target="_blank" rel="noreferrer">Full score</a>}
           </p>
           {(song.key || song.firstNote) && (
             <div className="song-preview-pitch"><PitchButtons song={song} /></div>

@@ -1235,3 +1235,11 @@ a.primary-btn {
 .lists-filter {
   margin: 4px 0 8px;
 }
+
+.song-preview-downloads,
+.list-zip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 10px;
+}
