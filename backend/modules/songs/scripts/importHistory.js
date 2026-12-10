@@ -7,8 +7,10 @@
 //     --name "..."     list name (default "Imported (2025 song sheet)")
 //     --replace        re-import dates already imported (by this name)
 //     --fix "Sheet title N=484;..."  hand corrections: a sheet line's title
-//                      (and number, as written) = the right song number,
-//                      or =skip to leave it out
+//                      (and number, as written) = the right song number
+//                      (or exact title),
+//                      or =skip to leave it out, or several songs for a
+//                      medley with a note on the first: =477+478+479:#476 Peace Medley
 //     --move a=b,c=d   put a date's songs on another date (e.g. a Saturday
 //                      typed for the Sunday after)
 //
@@ -46,7 +48,7 @@ const NAME = options.name || 'Imported (2025 song sheet)';
 const BY = 'Admin';
 const fixes = () => new Map((options.fix || '').split(';').filter((f) => f.includes('=')).map((f) => {
   const i = f.lastIndexOf('=');
-  return [loose(f.slice(0, i)), f.slice(i + 1).trim().toLowerCase()];
+  return [loose(f.slice(0, i)), f.slice(i + 1).trim()];
 }));
 const MOVE = new Map((options.move || '').split(',').filter(Boolean).map((pair) => pair.split('=').map((d) => d.trim())));
 
@@ -88,10 +90,14 @@ const keys = songs.map((s) => ({ song: s, keys: [s.title, ...(s.alternateTitles 
 const FIX = fixes();
 function match({ title, number }) {
   const fix = FIX.get(loose(`${title}${number ? ` ${number}` : ''}`));
-  if (fix === 'skip') return { song: null, how: 'left out by --fix', sure: true };
+  if (fix?.toLowerCase() === 'skip') return { song: null, how: 'left out by --fix', sure: true };
   if (fix) {
-    const fixed = songs.filter((s) => s.songNumber === Number(fix)).sort(plainFirst)[0];
-    if (fixed) return { song: fixed, how: `corrected to ${fix}`, sure: true };
+    const [nums, note = ''] = fix.split(/:(.*)/s);
+    // Each part a song number, or a song's exact title.
+    const parts = nums.split('+').map((n) => (/^\d+$/.test(n.trim())
+      ? songs.filter((s) => s.songNumber === Number(n)).sort(plainFirst)[0]
+      : keys.find((k) => k.keys.includes(loose(n)))?.song));
+    if (parts.every(Boolean)) return { song: parts[0], also: parts.slice(1), note: note.trim(), how: `corrected to ${nums}`, sure: true };
   }
   const key = loose(title);
   const exact = keys.filter((k) => k.keys.includes(key)).map((k) => k.song).sort(plainFirst);
@@ -147,13 +153,16 @@ for (const row of rows) {
   const label = `${row.title}${row.number ? ` ${row.number}` : ''}`;
   if (!m.song) { report.missing.push(`${row.date}  ${label}  -> ${m.how}`); continue; }
   const items = byDate.get(row.date) || [];
-  if (items.some((i) => String(i.song._id) === String(m.song._id))) {
+  const all = [m.song, ...(m.also || [])];
+  const fresh = all.filter((song) => !items.some((i) => String(i.song._id) === String(song._id)));
+  if (!fresh.length) {
     report.duplicates.push(`${row.date}  ${label} (listed twice that day; kept once)`);
     continue;
   }
-  items.push({ song: m.song });
+  fresh.forEach((song, i) => items.push({ song, note: i === 0 && m.note ? m.note : '' }));
   byDate.set(row.date, items);
-  const desc = `${row.date}  ${label}  -> ${m.song.songNumber ? `${m.song.songNumber} ` : ''}${m.song.title}  [${m.how}]`;
+  const name = (song) => `${song.songNumber ? `${song.songNumber} ` : ''}${song.title}`;
+  const desc = `${row.date}  ${label}  -> ${all.map(name).join(' + ')}${m.note ? ` (note: ${m.note})` : ''}  [${m.how}]`;
   (m.sure ? report.sure : report.check).push(desc);
 }
 
@@ -174,7 +183,7 @@ if (!DRY) {
     const existing = await SongList.findOne({ date, name: NAME });
     if (existing && !options.replace) { skipped++; continue; }
     if (existing) await existing.deleteOne();
-    const items = byDate.get(date).map(({ song }) => ({ kind: 'song', song: song._id, note: '' }));
+    const items = byDate.get(date).map(({ song, note }) => ({ kind: 'song', song: song._id, note }));
     await SongList.create({
       date,
       name: NAME,
@@ -186,7 +195,7 @@ if (!DRY) {
         byName: BY,
         date,
         name: NAME,
-        items: byDate.get(date).map(({ song }) => ({ kind: 'song', song: song._id, title: song.title, songNumber: song.songNumber ?? undefined, note: '' })),
+        items: byDate.get(date).map(({ song, note }) => ({ kind: 'song', song: song._id, title: song.title, songNumber: song.songNumber ?? undefined, note })),
       },
     });
     created++;
