@@ -20,8 +20,8 @@ export default {
 
   path: '/songs',
   tabs: [
-    { label: 'Lists', to: '/songs/lists', isActive: (p) => p.startsWith('/songs/lists') },
     { label: 'Songs', to: '/songs', isActive: (p) => p.startsWith('/songs') && !p.startsWith('/songs/lists') && p !== '/songs/setup' && p !== '/songs/stats' },
+    { label: 'Lists', to: '/songs/lists', isActive: (p) => p.startsWith('/songs/lists') },
     { label: 'Stats', to: '/songs/stats' },
     { label: 'Setup', to: '/songs/setup', canSee: (user) => user.can.includes('songs.admin') },
   ],
