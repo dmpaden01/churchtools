@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom';
 import { listSongs, getKeywords } from './api/songs';
+import useUsageSummary from './components/useUsageSummary';
+import { usageHint } from './api/stats';
 
 // Short collection names, shown only when two songs share a title.
 const SHORT_SOURCES = { sfp: 'Book', traditional: 'Traditional', contemporary: 'Contemporary' };
@@ -37,6 +39,7 @@ export default function SongListPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [keywords, setKeywords] = useState([]);
+  const usage = useUsageSummary();
 
   const setParam = (name, value) => {
     const next = new URLSearchParams(params);
@@ -145,6 +148,7 @@ export default function SongListPage() {
                 {song.snippet
                   ? <Snippet text={song.snippet} q={q} />
                   : song.firstLine && <span className="song-row-first-line">{song.firstLine}</span>}
+                {usageHint(usage[song._id]) && <span className="usage-hint">{usageHint(usage[song._id])}</span>}
               </span>
             </Link>
           </li>

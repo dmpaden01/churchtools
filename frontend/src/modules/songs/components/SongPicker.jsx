@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { listSongs } from '../api/songs';
 import SongPreview from './SongPreview';
+import useUsageSummary from './useUsageSummary';
+import { usageHint } from '../api/stats';
 import useBackClose from './useBackClose';
 
 // Pop-up song search for adding a song to a list: title, lyrics or
@@ -11,6 +13,7 @@ export default function SongPicker({ onPick, onClose }) {
   const [sort, setSort] = useState('title');
   const [songs, setSongs] = useState(null);
   const [previewId, setPreviewId] = useState(null);
+  const usage = useUsageSummary();
   useBackClose(true, onClose);
   useBackClose(Boolean(previewId), () => setPreviewId(null));
 
@@ -73,6 +76,7 @@ export default function SongPicker({ onPick, onClose }) {
                 <span className="song-row-main">
                   <span className="song-row-title">{s.title}</span>
                   <span className="song-row-first-line">{s.snippet || s.firstLine}</span>
+                  {usageHint(usage[s._id]) && <span className="usage-hint">{usageHint(usage[s._id])}</span>}
                 </span>
               </button>
               <button type="button" className="secondary-btn picker-view" onClick={() => setPreviewId(s._id)}>View</button>

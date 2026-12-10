@@ -1344,3 +1344,145 @@ a.primary-btn {
   font-size: 0.9rem;
   color: var(--text);
 }
+
+/* Usage & statistics */
+.usage-hint {
+  font-size: 0.78rem;
+  color: var(--accent);
+}
+
+.usage-counts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--text);
+}
+
+.usage-counts strong {
+  color: var(--text-h);
+  font-size: 1.15rem;
+  margin-right: 3px;
+}
+
+.usage-services {
+  margin: 8px 0 4px;
+  padding-left: 20px;
+  color: var(--text);
+}
+
+.usage-planned {
+  margin: 8px 0 0;
+  color: var(--text);
+  font-size: 0.9rem;
+}
+
+.stats-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+
+.stats-controls select,
+.stats-dates input {
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+}
+
+.stats-dates {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+}
+
+.stats-page h3 {
+  margin: 18px 0 6px;
+}
+
+.stats-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stats-list li {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.stats-count {
+  min-width: 2.5em;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.stats-song {
+  flex: 1;
+  display: flex;
+  gap: 8px;
+  color: var(--text-h);
+  text-decoration: none;
+  min-width: 0;
+}
+
+.stats-song .song-row-number {
+  flex: 0 0 auto;
+  text-align: left;
+}
+
+.stats-last {
+  font-size: 0.8rem;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.ccli-report {
+  border-top: 1px solid var(--border);
+  margin-top: 28px;
+  padding-top: 8px;
+}
+
+.ccli-needs {
+  color: var(--amber);
+}
+
+.ccli-table-wrap {
+  overflow-x: auto;
+}
+
+.ccli-table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.9rem;
+}
+
+.ccli-table th,
+.ccli-table td {
+  text-align: left;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+
+.ccli-table tr.is-attention td {
+  background: var(--amber-bg);
+}
+
+.ccli-authors {
+  font-size: 0.8rem;
+  color: var(--text);
+}

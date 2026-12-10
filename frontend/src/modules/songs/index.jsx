@@ -7,6 +7,7 @@ import SongNewPage from './SongNewPage';
 import ListsPage from './ListsPage';
 import ListPage from './ListPage';
 import SetupPage from './SetupPage';
+import StatsPage from './StatsPage';
 
 const SONG_PERMISSIONS = ['songs.slides', 'songs.leader', 'songs.admin'];
 
@@ -20,7 +21,8 @@ export default {
   path: '/songs',
   tabs: [
     { label: 'Lists', to: '/songs/lists', isActive: (p) => p.startsWith('/songs/lists') },
-    { label: 'Songs', to: '/songs', isActive: (p) => p.startsWith('/songs') && !p.startsWith('/songs/lists') && p !== '/songs/setup' },
+    { label: 'Songs', to: '/songs', isActive: (p) => p.startsWith('/songs') && !p.startsWith('/songs/lists') && p !== '/songs/setup' && p !== '/songs/stats' },
+    { label: 'Stats', to: '/songs/stats' },
     { label: 'Setup', to: '/songs/setup', canSee: (user) => user.can.includes('songs.admin') },
   ],
 
@@ -31,6 +33,7 @@ export default {
       <Route path="lists" element={<ListsPage />} />
       <Route path="lists/:id" element={<ListPage />} />
       <Route path="setup" element={<SetupPage />} />
+      <Route path="stats" element={<StatsPage />} />
       <Route path=":id" element={<SongPage />} />
       <Route path=":id/edit" element={<SongEditPage />} />
       <Route path="*" element={<Navigate to="/songs" replace />} />

@@ -6,6 +6,7 @@ import {
 import SlideViewer from './components/SlideViewer';
 import Lyrics from './components/Lyrics';
 import FieldEditor from './components/FieldEditor';
+import SongUsage from './components/SongUsage';
 import PitchButtons from './components/PitchButtons';
 
 const formatDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -297,6 +298,8 @@ export default function SongPage() {
           <Lyrics lyrics={song.lyrics} doubtful={lyricsEntry ? [] : song.lowConfidenceWords} />
         )}
       </details>
+
+      <SongUsage songId={song._id} />
 
       <section className="song-section">
         <h3>Slides</h3>
