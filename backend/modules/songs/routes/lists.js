@@ -71,24 +71,33 @@ const canDelete = (req, list) => (list.published?.at
 // only ever see what was published.
 async function present(req, list) {
   const leader = canLead(req);
-  const source = leader ? list.items : (list.published?.items || []);
-  const ids = source.filter((i) => i.kind === 'song' && i.song).map((i) => i.song);
+  const working = leader ? list.items : (list.published?.items || []);
+  const published = list.published?.at ? list.published.items : null;
+  const ids = [...working, ...(published || [])].filter((i) => i.kind === 'song' && i.song).map((i) => i.song);
   const songs = new Map((await Song.find({ _id: { $in: ids } }).select(SONG_FIELDS).lean()).map((s) => [String(s._id), s]));
+  const shape = (items) => items.map((i) => ({
+    _id: i._id,
+    kind: i.kind,
+    label: i.label,
+    note: i.note || '',
+    song: i.kind === 'song'
+      ? songs.get(String(i.song)) || { _id: i.song, title: i.title || '(song deleted)', songNumber: i.songNumber, missing: true }
+      : null,
+  }));
   return {
     _id: list._id,
     date: leader ? list.date : list.published?.date,
     name: leader ? list.name : list.published?.name,
     status: status(list),
-    items: source.map((i) => ({
-      _id: i._id,
-      kind: i.kind,
-      label: i.label,
-      note: i.note || '',
-      song: i.kind === 'song'
-        ? songs.get(String(i.song)) || { _id: i.song, title: i.title || '(song deleted)', songNumber: i.songNumber, missing: true }
-        : null,
-    })),
-    published: list.published?.at ? { at: list.published.at, byName: list.published.byName } : null,
+    items: shape(working),
+    // The published version (for the view mode), with its own date/name.
+    published: published ? {
+      at: list.published.at,
+      byName: list.published.byName,
+      date: list.published.date,
+      name: list.published.name,
+      items: shape(published),
+    } : null,
     createdByName: list.createdByName,
     mine: isMine(req, list),
     updatedByName: list.updatedByName,
@@ -133,13 +142,17 @@ router.get('/:id', async (req, res) => {
 
 const safeName = (text) => text.replace(/[\\/:*?"<>|]+/g, '').replace(/\s+/g, ' ').trim();
 
-// GET /api/song-lists/:id/slides.zip - every song's original slide file,
-// numbered in service order ("01 - 47 Holy, Holy, Holy.ppt"). Slides
-// builders get the published version; leaders the list as it is now.
+// GET /api/song-lists/:id/slides.zip[?version=published] - every song's
+// original slide file, numbered in service order ("01 - 47 Holy, Holy,
+// Holy.ppt"). Slides builders always get the published version; leaders
+// the list as it is now unless they ask for the published one.
 router.get('/:id/slides.zip', async (req, res) => {
   const list = await findList(req, res);
   if (!list) return;
-  const leader = canLead(req);
+  // ?version=published: the published copy (the view mode), else what the
+  // person sees - the working copy for leaders.
+  const usePublished = !canLead(req) || (req.query.version === 'published' && list.published?.at);
+  const leader = !usePublished;
   const items = leader ? list.items : (list.published?.items || []);
   const songIds = items.filter((i) => i.kind === 'song' && i.song).map((i) => i.song);
   const songs = new Map((await Song.find({ _id: { $in: songIds } }).select('title songNumber files.slides').lean()).map((s) => [String(s._id), s]));

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   getList, createList, saveList, publishList, deleteList, getServiceItems, listNames, listTitle, nextSunday,
 } from './api/lists';
@@ -9,6 +9,8 @@ import StatusBadge from './components/StatusBadge';
 import useDragSort from './components/useDragSort';
 import SongPreview from './components/SongPreview';
 import PitchButtons from './components/PitchButtons';
+import ZipButton from './components/ZipButton';
+import ServiceView from './ServiceView';
 import useBackClose from './components/useBackClose';
 
 const contents = (x) => JSON.stringify([x.date, x.name, x.items.map((i) => [i.kind, i.song?._id, i.label, i.note])]);
@@ -53,42 +55,10 @@ function ItemTitle({ item, onPreview }) {
   );
 }
 
-// One zip of every song's slide file, numbered in service order. (Slides
-// builders get the published version; leaders the list as saved.)
-function ZipButton({ list }) {
-  const songs = list.items.filter((i) => i.kind === 'song' && i.song?.files?.slides).length;
-  if (!songs) return null;
-  return (
-    <p className="list-zip">
-      <a className="secondary-btn" href={`/api/song-lists/${list._id}/slides.zip`}>
-        Download all slides (.zip, {songs} song{songs === 1 ? '' : 's'})
-      </a>
-    </p>
-  );
-}
-
-// Read-only list (slides builders, and the published version).
-function ListView({ list }) {
-  return (
-    <>
-    <ol className="list-items is-readonly">
-      {list.items.map((item) => (
-        <li key={item._id} className={`list-item is-${item.kind}`}>
-          <div className="list-item-main">
-            <ItemTitle item={item} />
-            {item.song && <SongDetails song={item.song} showFiles />}
-            {item.note && <div className="list-item-note">{item.note}</div>}
-          </div>
-        </li>
-      ))}
-    </ol>
-    </>
-  );
-}
-
 export default function ListPage() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [list, setList] = useState(null); // as last saved
   const [draft, setDraft] = useState(null); // being edited
   const [serviceItems, setServiceItems] = useState([]);
@@ -118,6 +88,7 @@ export default function ListPage() {
   const conflictRef = useRef(false);
   const mounted = useRef(true);
   const [saveState, setSaveState] = useState('saved'); // saved | saving | error | conflict
+  const [pendingAddress, setPendingAddress] = useState(null);
   useEffect(() => { savedRef.current = list; draftRef.current = draft; });
   useEffect(() => () => { mounted.current = false; }, []);
 
@@ -151,9 +122,10 @@ export default function ListPage() {
         if (mounted.current) {
           setList(saved);
           setSaveState('saved');
-          if (createdIdRef.current === saved._id && window.location.pathname.endsWith('/new')) {
-            navigate(`/songs/lists/${saved._id}`, { replace: true });
-          }
+          // The address switches from /new to the list's own once no pop-up
+          // is open (see the effect below) - doing it while the song search
+          // is open would get undone when the search closes and steps back.
+          if (createdIdRef.current === saved._id) setPendingAddress(saved._id);
         }
         return saved;
       } catch (err) {
@@ -170,6 +142,16 @@ export default function ListPage() {
     run.finally(() => { if (inFlight.current === run) inFlight.current = null; }).catch(() => {});
     return run;
   }, [navigate]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!pendingAddress || picking || previewId) return undefined;
+    // Give a just-closed pop-up's history step time to finish first.
+    const timer = setTimeout(() => {
+      if (window.location.pathname.endsWith('/new')) navigate(`/songs/lists/${pendingAddress}`, { replace: true });
+      setPendingAddress(null);
+    }, 150);
+    return () => clearTimeout(timer);
+  }, [pendingAddress, picking, previewId, navigate]);
 
   const isNew = id === 'new';
   useEffect(() => {
@@ -222,14 +204,27 @@ export default function ListPage() {
   if (error && !list) return <div className="form-error">{error}</div>;
   if (!list || !draft) return <p className="family-search-status">Loading...</p>;
 
-  if (!list.canEdit) {
+  // Song preview on top of the list (from the editor or the view mode).
+  const previewOverlay = previewId && (
+    <div className="picker-overlay" onClick={(e) => { if (e.target === e.currentTarget) setPreviewId(null); }}>
+      <div className="picker" role="dialog" aria-modal="true" aria-label="Song preview">
+        <div className="picker-preview">
+          <SongPreview songId={previewId} closeLabel="Back to the list" onClose={() => setPreviewId(null)} />
+        </div>
+      </div>
+    </div>
+  );
+
+  // Published lists open in view mode (nothing to change by accident);
+  // leaders switch to the editor with Edit (?edit=1, so Back returns).
+  // Drafts open straight in the editor.
+  const editing = list.canEdit && (!list.published || searchParams.has('edit'));
+  if (!editing) {
     return (
       <div className="list-page">
         <Link to="/songs/lists" className="link-btn">‹ All lists</Link>
-        <h2>{listTitle(list)}</h2>
-        {list.published && <p className="field-hint">Published by {list.published.byName}, {formatWhen(list.published.at)}</p>}
-        <ZipButton list={list} />
-        <ListView list={list} />
+        <ServiceView list={list} onEdit={() => setSearchParams({ edit: '1' })} onPreview={setPreviewId} />
+        {previewOverlay}
       </div>
     );
   }
@@ -278,6 +273,9 @@ export default function ListPage() {
           <datalist id="list-names">{names.map((n) => <option key={n} value={n} />)}</datalist>
         </label>
         <StatusBadge status={dirty && list.status === 'published' ? 'changed' : list.status} />
+        {list.published && (
+          <button type="button" className="secondary-btn list-done" onClick={() => setSearchParams({})}>Done</button>
+        )}
       </div>
       <p className="field-hint">
         {list.updatedByName && `Last changed by ${list.updatedByName}, ${formatWhen(list.updatedAt)}.`}
@@ -367,15 +365,7 @@ export default function ListPage() {
         )}
       </div>
 
-      {previewId && (
-        <div className="picker-overlay" onClick={(e) => { if (e.target === e.currentTarget) setPreviewId(null); }}>
-          <div className="picker" role="dialog" aria-modal="true" aria-label="Song preview">
-            <div className="picker-preview">
-              <SongPreview songId={previewId} closeLabel="Back to the list" onClose={() => setPreviewId(null)} />
-            </div>
-          </div>
-        </div>
-      )}
+      {previewOverlay}
 
       {picking && (
         <SongPicker
