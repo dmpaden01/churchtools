@@ -6,6 +6,9 @@
 //     --dates a,b      only these dates (YYYY-MM-DD) - for a pilot run
 //     --name "..."     list name (default "Imported (2025 song sheet)")
 //     --replace        re-import dates already imported (by this name)
+//     --fix "Sheet title N=484;..."  hand corrections: a sheet line's title
+//                      (and number, as written) = the right song number,
+//                      or =skip to leave it out
 //     --move a=b,c=d   put a date's songs on another date (e.g. a Saturday
 //                      typed for the Sunday after)
 //
@@ -22,7 +25,7 @@ import Song from '../models/Song.js';
 import SongList from '../models/SongList.js';
 import { titleKey } from '../utils/titles.js';
 
-const VALUE_OPTIONS = new Set(['dates', 'name', 'move']);
+const VALUE_OPTIONS = new Set(['dates', 'name', 'move', 'fix']);
 const options = {};
 let file;
 const argv = process.argv.slice(2);
@@ -41,6 +44,10 @@ const DRY = Boolean(options['dry-run']);
 const ONLY = options.dates ? new Set(options.dates.split(',').map((d) => d.trim())) : null;
 const NAME = options.name || 'Imported (2025 song sheet)';
 const BY = 'Admin';
+const fixes = () => new Map((options.fix || '').split(';').filter((f) => f.includes('=')).map((f) => {
+  const i = f.lastIndexOf('=');
+  return [loose(f.slice(0, i)), f.slice(i + 1).trim().toLowerCase()];
+}));
 const MOVE = new Map((options.move || '').split(',').filter(Boolean).map((pair) => pair.split('=').map((d) => d.trim())));
 
 // Loose key: titleKey plus common spelling variants in hand-typed sheets.
@@ -78,7 +85,14 @@ const songs = await Song.find().select('title alternateTitles songNumber').lean(
 const keys = songs.map((s) => ({ song: s, keys: [s.title, ...(s.alternateTitles || [])].map(loose) }));
 
 // -> { song, how, sure }
+const FIX = fixes();
 function match({ title, number }) {
+  const fix = FIX.get(loose(`${title}${number ? ` ${number}` : ''}`));
+  if (fix === 'skip') return { song: null, how: 'left out by --fix', sure: true };
+  if (fix) {
+    const fixed = songs.filter((s) => s.songNumber === Number(fix)).sort(plainFirst)[0];
+    if (fixed) return { song: fixed, how: `corrected to ${fix}`, sure: true };
+  }
   const key = loose(title);
   const exact = keys.filter((k) => k.keys.includes(key)).map((k) => k.song).sort(plainFirst);
   const numbered = number ? songs.filter((s) => s.songNumber === number).sort(plainFirst) : [];
