@@ -1487,15 +1487,40 @@ a.primary-btn {
   color: var(--text);
 }
 
-/* Usage chart (Stats). Bands: one green ramp, darker = more recent;
-   checked for step contrast in light and dark. */
+/* Usage chart (Stats) */
 .usage-chart {
+  position: relative;
+  margin: 4px 0 8px;
+}
+
+/* Shared chart colors: the green ramp (darker = more / more recent) and,
+   for collections, the first three categorical hues - both checked for
+   colorblind separation and contrast in light and dark. */
+.usage-chart,
+.col-chart,
+.rot-grid {
   --band-0: #17633a;
   --band-1: #3d9862;
   --band-2: #7cc095;
+  --cat-0: #257de0;
+  --cat-1: #f47230;
+  --cat-2: #00b894;
   --chart-grid: var(--border);
-  position: relative;
-  margin: 4px 0 8px;
+  --cell-empty: #f1f0f3;
+}
+
+@media (prefers-color-scheme: dark) {
+  .usage-chart,
+  .col-chart,
+  .rot-grid {
+    --band-0: #d4a5ff;
+    --band-1: #9b62d6;
+    --band-2: #5f3c86;
+    --cat-0: #338ced;
+    --cat-1: #e76624;
+    --cat-2: #00a888;
+    --cell-empty: #22232b;
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1674,6 +1699,177 @@ a.primary-btn {
   }
 
   .usage-chart-axis > span:first-child {
+    display: none;
+  }
+}
+
+.cat-0 { background: var(--cat-0); }
+.cat-1 { background: var(--cat-1); }
+.cat-2 { background: var(--cat-2); }
+
+/* Column chart (per month) */
+.col-chart {
+  position: relative;
+  margin: 4px 0 8px;
+}
+
+.col-chart-body {
+  display: flex;
+  gap: 6px;
+}
+
+.col-chart-yaxis {
+  position: relative;
+  width: 22px;
+  flex: 0 0 auto;
+  font-size: 0.75rem;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.col-chart-yaxis span {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+}
+
+.col-chart-plot {
+  flex: 1;
+  min-width: 0;
+}
+
+.col-chart-area {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  border-bottom: 1px solid var(--chart-grid);
+}
+
+.col-chart-grid {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--chart-grid);
+}
+
+.col-chart-col {
+  position: relative;
+  flex: 1;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  border-radius: 4px 4px 0 0;
+  outline-offset: 1px;
+}
+
+.col-chart-col.is-hover {
+  background: color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.col-chart-stack {
+  width: min(24px, 70%);
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+}
+
+.col-chart-stack .band {
+  min-height: 2px;
+}
+
+.col-chart-xaxis {
+  display: flex;
+  font-size: 0.72rem;
+  color: var(--text);
+  margin-top: 3px;
+}
+
+.col-chart-xaxis span {
+  flex: 1;
+  text-align: center;
+  white-space: nowrap;
+  overflow: visible;
+}
+
+.col-chart-tip {
+  top: 24px;
+}
+
+.usage-subhead {
+  margin: 12px 0 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-h);
+}
+
+/* Rotation grid */
+.rot-grid {
+  position: relative;
+  margin: 4px 0 8px;
+}
+
+.rot-grid-table {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.rot-grid-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 12px;
+  align-items: center;
+}
+
+.rot-grid-cells {
+  display: grid;
+  grid-template-columns: repeat(var(--cols), 1fr);
+  gap: 2px;
+}
+
+.rot-cell {
+  height: 16px;
+  border-radius: 3px;
+  outline-offset: 1px;
+}
+
+.rot-cell.is-hover {
+  outline: 2px solid var(--text-h);
+}
+
+.rot-empty {
+  background: var(--cell-empty);
+}
+
+.rot-grid-axis .rot-grid-cells span {
+  font-size: 0.72rem;
+  color: var(--text);
+  text-align: center;
+  white-space: nowrap;
+}
+
+.stats-table {
+  margin: 14px 0 4px;
+}
+
+.stats-table summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 0.9rem;
+}
+
+@media (max-width: 560px) {
+  .rot-grid-row {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+
+  .rot-grid-axis > span:first-child {
     display: none;
   }
 }

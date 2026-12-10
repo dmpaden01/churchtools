@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { getSongUsage, shortDate } from '../api/stats';
+import ColumnChart from './ColumnChart';
+import { lastMonths } from './chartUtils';
 
 // Song page: how often it's been used, and when (from published lists).
 export default function SongUsage({ songId }) {
@@ -25,6 +27,20 @@ export default function SongUsage({ songId }) {
             <span><strong>{counts.n12}</strong> in 12 months</span>
             <span><strong>{counts.total}</strong> in all</span>
           </div>
+          {counts.total > 0 && (
+            <>
+              <h4 className="usage-subhead">Uses per month, last 2 years</h4>
+              <ColumnChart
+                height={90}
+                ariaLabel="Uses per month over the last two years"
+                series={[{ key: 'n', label: 'Times sung', className: 'band-0' }]}
+                columns={lastMonths(usage.today.slice(0, 7), 24).map((month) => ({
+                  month,
+                  values: { n: services.filter((s) => s.date.startsWith(month)).length },
+                }))}
+              />
+            </>
+          )}
           {planned.length > 0 && (
             <p className="usage-planned">
               Planned: {planned.map((s, i) => (

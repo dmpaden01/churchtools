@@ -81,8 +81,59 @@ router.get('/', async (req, res) => {
     services: services.length,
     used,
     notLately,
+    ...(await monthly({ services, songs, used })),
   });
 });
+
+// Month-by-month figures for the charts, over the period's services and
+// the songs the filters allow:
+//   months: [{ month: 'YYYY-MM', services, distinct, firstTime, bySource }]
+//     distinct  - different songs sung that month
+//     firstTime - of those, songs never sung before (in any earlier list)
+//     bySource  - song uses by collection (each song once per service)
+//   grid: the top 20 songs' uses per month (same order as months)
+async function monthly({ services, songs, used }) {
+  const allowed = new Map(songs.map((s) => [String(s._id), s]));
+  const firstUse = new Map();
+  for (const s of (await publishedServices({ to: today() })).sort((a, b) => a.date.localeCompare(b.date))) {
+    for (const i of s.items) if (i.kind === 'song' && i.song && !firstUse.has(String(i.song))) firstUse.set(String(i.song), s.date);
+  }
+  const byMonth = new Map();
+  for (const s of services) {
+    const key = s.date.slice(0, 7);
+    const m = byMonth.get(key) || { month: key, services: 0, songs: new Set(), firstTime: new Set(), bySource: {}, perSong: new Map() };
+    m.services++;
+    for (const id of new Set(s.items.filter((i) => i.kind === 'song' && i.song).map((i) => String(i.song)))) {
+      const song = allowed.get(id);
+      if (!song) continue;
+      m.songs.add(id);
+      if (firstUse.get(id) === s.date) m.firstTime.add(id);
+      m.bySource[song.source] = (m.bySource[song.source] || 0) + 1;
+      m.perSong.set(id, (m.perSong.get(id) || 0) + 1);
+    }
+    byMonth.set(key, m);
+  }
+  const keys = [...byMonth.keys()].sort();
+  // Fill months with no services so the time axis has no holes.
+  const months = [];
+  if (keys.length) {
+    let [y, mo] = keys[0].split('-').map(Number);
+    const last = keys[keys.length - 1];
+    for (;;) {
+      const key = `${y}-${String(mo).padStart(2, '0')}`;
+      const m = byMonth.get(key);
+      months.push({ month: key, services: m?.services || 0, distinct: m?.songs.size || 0, firstTime: m?.firstTime.size || 0, bySource: m?.bySource || {}, perSong: m?.perSong });
+      if (key === last) break;
+      mo++;
+      if (mo > 12) { mo = 1; y++; }
+    }
+  }
+  const grid = used.slice(0, 20).map((s) => ({
+    _id: s._id, title: s.title, songNumber: s.songNumber, count: s.count,
+    months: months.map((m) => m.perSong?.get(String(s._id)) || 0),
+  }));
+  return { months: months.map(({ perSong, ...m }) => m), grid };
+}
 
 const csvCell = (v) => {
   const text = String(v ?? '');

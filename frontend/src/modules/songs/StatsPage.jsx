@@ -4,6 +4,72 @@ import { getStats, getCcliReport, ccliCsvUrl, shortDate } from './api/stats';
 import { getKeywords } from './api/songs';
 import { today } from './api/lists';
 import UsageChart from './components/UsageChart';
+import ColumnChart from './components/ColumnChart';
+import RotationGrid from './components/RotationGrid';
+import { monthLabel } from './components/chartUtils';
+
+const SOURCE_CLASS = { sfp: 'cat-0', traditional: 'cat-1', contemporary: 'cat-2' };
+const serviceNote = (m) => `${m.services} service${m.services === 1 ? '' : 's'}`;
+
+// Month-by-month charts under "Most used": rotation grid, variety and
+// collection mix, plus the same figures as a table.
+function MonthCharts({ data, meta, source }) {
+  const { months, grid } = data;
+  if (!months.length) return null;
+  const sources = Object.keys(SOURCE_CLASS).filter((k) => months.some((m) => m.bySource[k]));
+  return (
+    <>
+      <h3>Song rotation</h3>
+      <p className="field-hint">The {grid.length} most used songs, month by month.</p>
+      <RotationGrid rows={grid} months={months} />
+
+      <h3>Variety</h3>
+      <p className="field-hint">Different songs sung each month, and how many were sung for the first time in any list.</p>
+      <ColumnChart
+        ariaLabel="Different songs sung each month"
+        series={[
+          { key: 'before', label: 'Sung before', className: 'band-2' },
+          { key: 'firstTime', label: 'First time', className: 'band-0' },
+        ]}
+        columns={months.map((m) => ({ month: m.month, values: { before: m.distinct - m.firstTime, firstTime: m.firstTime }, note: serviceNote(m) }))}
+      />
+
+      {!source && sources.length > 1 && (
+        <>
+          <h3>Collection mix</h3>
+          <p className="field-hint">Songs sung each month by collection.</p>
+          <ColumnChart
+            ariaLabel="Songs sung each month by collection"
+            series={sources.map((k) => ({ key: k, label: meta.sources[k] || k, className: SOURCE_CLASS[k] }))}
+            columns={months.map((m) => ({ month: m.month, values: m.bySource, note: serviceNote(m) }))}
+          />
+        </>
+      )}
+
+      <details className="stats-table">
+        <summary>Month-by-month numbers</summary>
+        <div className="ccli-table-wrap">
+          <table className="ccli-table">
+            <thead>
+              <tr>
+                <th>Month</th><th>Services</th><th>Different songs</th><th>First time</th>
+                {sources.map((k) => <th key={k}>{meta.sources[k] || k}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {months.map((m) => (
+                <tr key={m.month}>
+                  <td>{monthLabel(m.month, true)}</td><td>{m.services}</td><td>{m.distinct}</td><td>{m.firstTime}</td>
+                  {sources.map((k) => <td key={k}>{m.bySource[k] || 0}</td>)}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </details>
+    </>
+  );
+}
 
 function monthsAgo(n) {
   const d = new Date();
@@ -93,6 +159,7 @@ function Usage({ meta }) {
               ))}
             </ol>
           )}
+          <MonthCharts data={data} meta={meta} source={source} />
           <h3>Used before, but not in this period</h3>
           {!data.notLately.length ? (
             <p className="field-hint">None yet - songs show here once they&apos;ve been used, but not in the period chosen.</p>

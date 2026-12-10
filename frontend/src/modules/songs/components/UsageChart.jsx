@@ -1,23 +1,13 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { shortDate } from '../api/stats';
+import { ticks } from './chartUtils';
 
 // Parts of a bar, most recent first (darkest).
 const BANDS = {
   6: ['Last 3 months', '3–6 months ago'],
   12: ['Last 3 months', '3–6 months ago', '6–12 months ago'],
 };
-
-// Clean axis ticks: 0, step, 2·step… with step 1, 2, 5, 10…
-function ticks(max) {
-  const raw = Math.max(1, max) / 4;
-  const pow = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map((m) => m * pow).find((s) => s >= raw);
-  const out = [];
-  for (let t = 0; t <= max; t += step) out.push(t);
-  if (out[out.length - 1] < max) out.push(out[out.length - 1] + step);
-  return out;
-}
 
 // Horizontal bars: times each song was used in the period, most used
 // first. In the 6/12-month views each bar is split by how recently the
