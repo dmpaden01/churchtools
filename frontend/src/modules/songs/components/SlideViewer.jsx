@@ -1,6 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 import useBackClose from './useBackClose';
 
+// The usual video-player icons: corner brackets pointing out (enter full
+// screen) or in (leave it).
+const FullscreenIcon = ({ exit }) => (
+  <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    {exit
+      ? <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />
+      : <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />}
+  </svg>
+);
+
 const canFullscreen = () => Boolean(document.fullscreenEnabled && document.documentElement.requestFullscreen);
 
 // Slide thumbnails; tapping one opens a presentation-style viewer: the slide
@@ -103,7 +113,7 @@ export default function SlideViewer({ urls, title }) {
           <div className={`slide-viewer-buttons${controls ? '' : ' is-hidden'}`} onPointerDown={showControls}>
             {canFullscreen() && (
               <button type="button" onClick={toggleFull} aria-label={full ? 'Leave full screen' : 'Full screen'} title={full ? 'Leave full screen' : 'Full screen'}>
-                {full ? '⤡' : '⤢'}
+                <FullscreenIcon exit={full} />
               </button>
             )}
             <button type="button" onClick={close} aria-label="Close" title="Close">✕</button>
