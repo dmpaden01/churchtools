@@ -548,40 +548,69 @@
   position: fixed;
   inset: 0;
   z-index: 1100;
-  background: rgba(0, 0, 0, 0.88);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 10px;
-  padding: 12px;
+  background: #000;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
-.slide-viewer img {
+/* The slide as large as the screen allows, keeping its shape. Taps on the
+   left/right half go back/forward. */
+.slide-viewer-stage {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.slide-viewer-stage img {
   max-width: 100%;
-  max-height: calc(100vh - 80px);
+  max-height: 100%;
+  width: auto;
+  height: auto;
   object-fit: contain;
   background: #fff;
 }
 
-.slide-viewer-bar {
+.slide-viewer-count,
+.slide-viewer-buttons button {
+  position: absolute;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.slide-viewer-count {
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 12px;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.slide-viewer-buttons {
+  position: absolute;
+  top: 10px;
+  right: 10px;
   display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #fff;
+  gap: 8px;
+  transition: opacity 0.4s;
 }
 
-.slide-viewer-bar button {
-  border: 1px solid rgba(255, 255, 255, 0.4);
-  background: transparent;
-  color: #fff;
-  border-radius: 6px;
-  padding: 6px 12px;
+.slide-viewer-buttons.is-hidden {
+  opacity: 0;
+}
+
+.slide-viewer-buttons button {
+  position: static;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-size: 1.1rem;
   cursor: pointer;
-}
-
-.slide-viewer-bar button:disabled {
-  opacity: 0.4;
 }
 
 /* Edit / add */
