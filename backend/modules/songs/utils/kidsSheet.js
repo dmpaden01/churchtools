@@ -48,14 +48,33 @@ function shapes(presentation) {
   const walk = (elements = []) => {
     for (const el of elements) {
       if (el.elementGroup) walk(el.elementGroup.children);
-      if (el.shape?.text) out.push({ id: el.objectId, text: el.shape.text.textElements.map((t) => t.textRun?.content || '').join('') });
+      if (el.shape?.text) {
+        const runs = el.shape.text.textElements.filter((t) => t.textRun);
+        out.push({ id: el.objectId, text: runs.map((t) => t.textRun.content || '').join(''), fontSize: runs.find((t) => t.textRun.style?.fontSize)?.textRun.style.fontSize.magnitude });
+      }
     }
   };
   for (const slide of presentation.slides || []) walk(slide.pageElements);
   return out;
 }
 
-const getPresentation = (id) => google(`${SLIDES}/${id}?fields=slides(pageElements(objectId,elementGroup,shape(text(textElements(textRun(content))))))`);
+const getPresentation = (id) => google(`${SLIDES}/${id}?fields=slides(pageElements(objectId,elementGroup,shape(text(textElements(textRun(content,style(fontSize)))))))`);
+
+// Songs box layout: left-aligned with a hanging indent at the tab, so
+// numbers sit at the left and every title - and a title's wrapped second
+// line - starts at the same place. The indent fits a 4-digit number at
+// the box's font size.
+function songsLayout(boxId, fontSize = 14) {
+  const indent = Math.ceil(fontSize * 2.8);
+  return {
+    updateParagraphStyle: {
+      objectId: boxId,
+      textRange: { type: 'ALL' },
+      style: { alignment: 'START', indentStart: { magnitude: indent, unit: 'PT' }, indentFirstLine: { magnitude: 0, unit: 'PT' } },
+      fields: 'alignment,indentStart,indentFirstLine',
+    },
+  };
+}
 
 // Which markers the template has, and in which boxes.
 export async function templateMarkers(templateId) {
@@ -79,16 +98,17 @@ export async function makeKidsSheet(list, config) {
     // Update in place: replace each filled box's whole text, keeping its
     // first character until the new text is in so its formatting carries
     // over. Edits elsewhere on the sheet are left alone.
-    const current = new Map(shapes(await getPresentation(existing.id)).map((s) => [s.id, s.text]));
+    const current = new Map(shapes(await getPresentation(existing.id)).map((s) => [s.id, s]));
     const requests = [];
     for (const [marker, boxId] of Object.entries(prev.boxes || {})) {
-      const text = current.get(boxId);
+      const text = current.get(boxId)?.text;
       if (text === undefined) continue; // box deleted by hand
       const body = text.replace(/\n$/, '');
       if (!body.length) { requests.push({ insertText: { objectId: boxId, insertionIndex: 0, text: values[marker] } }); continue; }
       if (body.length > 1) requests.push({ deleteText: { objectId: boxId, textRange: { type: 'FROM_START_INDEX', startIndex: 1 } } });
       requests.push({ insertText: { objectId: boxId, insertionIndex: 1, text: values[marker] } });
       requests.push({ deleteText: { objectId: boxId, textRange: { type: 'FIXED_RANGE', startIndex: 0, endIndex: 1 } } });
+      if (marker === 'SONGS') requests.push(songsLayout(boxId, current.get(boxId).fontSize));
     }
     if (requests.length) await google(`${SLIDES}/${existing.id}:batchUpdate`, { method: 'POST', body: { requests } });
     if (existing.name !== name) await google(`${DRIVE}/${existing.id}?supportsAllDrives=true`, { method: 'PATCH', body: { name } });
@@ -99,16 +119,24 @@ export async function makeKidsSheet(list, config) {
     method: 'POST', body: { name, parents: [config.folderId] },
   });
   const boxes = {};
+  let songsFont;
   for (const s of shapes(await getPresentation(copy.id))) {
-    for (const m of MARKERS) if (s.text.includes(`{{${m}}}`)) boxes[m] = s.id;
+    for (const m of MARKERS) {
+      if (!s.text.includes(`{{${m}}}`)) continue;
+      boxes[m] = s.id;
+      if (m === 'SONGS') songsFont = s.fontSize;
+    }
   }
   if (!boxes.SONGS) throw new Error('The template has no {{SONGS}} box.');
   await google(`${SLIDES}/${copy.id}:batchUpdate`, {
     method: 'POST',
     body: {
-      requests: Object.keys(boxes).map((m) => ({
-        replaceAllText: { containsText: { text: `{{${m}}}`, matchCase: true }, replaceText: values[m] },
-      })),
+      requests: [
+        ...Object.keys(boxes).map((m) => ({
+          replaceAllText: { containsText: { text: `{{${m}}}`, matchCase: true }, replaceText: values[m] },
+        })),
+        songsLayout(boxes.SONGS, songsFont),
+      ],
     },
   });
   return { fileId: copy.id, url: copy.webViewLink, name, boxes, updatedAt: new Date(), error: null };
