@@ -36,6 +36,16 @@ const songListSchema = new Schema(
       items: { type: [publishedItemSchema], default: undefined },
     },
 
+    // The kids' sheet made from the published list (Sunday AM only).
+    kidsSheet: {
+      fileId: { type: String },
+      url: { type: String },
+      name: { type: String },
+      boxes: { type: Schema.Types.Mixed }, // marker -> box id in the file
+      updatedAt: { type: Date },
+      error: { type: String },
+    },
+
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
     createdByName: { type: String },
     updatedByName: { type: String },

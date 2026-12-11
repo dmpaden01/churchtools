@@ -43,6 +43,9 @@ services:
       EMAIL_FROM: ${EMAIL_FROM}
       BACKEND_PUBLIC_URL: ${BACKEND_PUBLIC_URL}
       FRONTEND_PUBLIC_URL: ${FRONTEND_PUBLIC_URL}
+      # Google sign-in for the kids' sheet (Songs > Setup); optional.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       WALL_API_KEY: ${WALL_API_KEY}
       # Family/individual/logo/favicon photos live on this volume instead of
       # in Mongo - see backend/utils/photoStorage.js.

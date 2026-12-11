@@ -5,6 +5,8 @@ import Song from '../models/Song.js';
 import User from '../../../core/models/User.js';
 import { requireAnyPermission, requirePermission, hasPermission } from '../../../core/middleware/auth.js';
 import { sendEmail, siteName, escapeHtml, button } from '../../../core/utils/mailer.js';
+import { kidsSheetConfig, isKidsSheetList, makeKidsSheet } from '../utils/kidsSheet.js';
+import { googleConfigured } from '../utils/google.js';
 import { EMAIL_RE } from '../../../core/utils/email.js';
 import { promises as fs } from 'fs';
 import path from 'path';
@@ -99,6 +101,7 @@ async function present(req, list) {
       items: shape(published),
     } : null,
     createdByName: list.createdByName,
+    kidsSheet: (({ fileId, url, name, updatedAt, error } = {}) => (fileId || error ? { url, name, updatedAt, error } : null))(list.toObject().kidsSheet),
     mine: isMine(req, list),
     updatedByName: list.updatedByName,
     updatedAt: list.updatedAt,
@@ -280,6 +283,48 @@ export async function listEmail(list, changes) {
 
 // POST /api/song-lists/:id/publish (song leaders) - freeze the current
 // list as published and email the slides builders.
+// Make or update the kids' sheet for a published Sunday AM list and email
+// whoever prints it. Never fails the publish: problems are saved on the
+// list and reported. -> { kidsSheet, note, error } or null (not applicable)
+async function updateKidsSheet(req, list, { changed }) {
+  const config = await kidsSheetConfig();
+  if (!googleConfigured() || !config.refreshToken || !isKidsSheetList(list.published.name, config)) return null;
+  try {
+    list.kidsSheet = await makeKidsSheet(list, config);
+  } catch (err) {
+    list.kidsSheet = { ...(list.toObject().kidsSheet || {}), error: err.message };
+    await list.save();
+    return { error: `The kids' sheet couldn't be made: ${err.message}` };
+  }
+  await list.save();
+  let note = `Kids' sheet ${changed ? 'updated' : 'made'}: ${list.kidsSheet.name}.`;
+  try {
+    const when = new Date(`${list.published.date}T12:00:00Z`).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
+    const sent = await sendEmail({
+      to: config.recipients || [],
+      subject: `Kids' sheet for ${when} is ${changed ? 'updated' : 'ready'}`,
+      html: `<p style="font-family:sans-serif;">The kids' sheet for ${escapeHtml(when)} is ${changed ? 'updated - the song list changed' : 'ready to print'}.</p>${button(list.kidsSheet.url, 'Open the kids\' sheet')}`,
+      testRecipient: EMAIL_RE.test(req.user.username) ? req.user.username : null,
+    });
+    if (sent.length) note += ` Emailed to ${sent.join(', ')}.`;
+  } catch (err) {
+    note += ` (The email about it couldn't be sent: ${err.message})`;
+  }
+  return { note };
+}
+
+// POST /api/song-lists/:id/kids-sheet - make (or remake) the kids' sheet
+// for a published list, e.g. after fixing the Google settings.
+router.post('/:id/kids-sheet', requirePermission('songs.leader'), async (req, res) => {
+  const list = await findList(req, res);
+  if (!list) return;
+  if (!list.published?.at) return res.status(400).json({ error: 'Publish the list first.' });
+  const result = await updateKidsSheet(req, list, { changed: Boolean(list.toObject().kidsSheet?.fileId) });
+  if (!result) return res.status(400).json({ error: 'Kids\' sheets are only made for the lists set in Songs > Setup, once Google is connected.' });
+  if (result.error) return res.status(502).json({ error: result.error, list: await present(req, list) });
+  res.json({ list: await present(req, list), note: result.note });
+});
+
 router.post('/:id/publish', requirePermission('songs.leader'), async (req, res) => {
   const list = await findList(req, res);
   if (!list) return;
@@ -324,7 +369,8 @@ router.post('/:id/publish', requirePermission('songs.leader'), async (req, res) 
   } catch (err) {
     emailError = `Published, but the email couldn't be sent: ${err.message}`;
   }
-  res.json({ list: await present(req, list), emailedTo, emailError, emailNote, changes });
+  const kids = await updateKidsSheet(req, list, { changed: Boolean(before && list.toObject().kidsSheet?.fileId) });
+  res.json({ list: await present(req, list), emailedTo, emailError, emailNote, changes, kidsSheetNote: kids?.note, kidsSheetError: kids?.error });
 });
 
 // DELETE /api/song-lists/:id - drafts by whoever made them (or song

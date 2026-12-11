@@ -5,6 +5,7 @@ import {
 } from './api/lists';
 import { getSong, fileUrl } from './api/songs';
 import SongPicker from './components/SongPicker';
+import KidsSheetLink from './components/KidsSheetLink';
 import StatusBadge from './components/StatusBadge';
 import useDragSort from './components/useDragSort';
 import SongPreview from './components/SongPreview';
@@ -223,7 +224,7 @@ export default function ListPage() {
     return (
       <div className="list-page">
         <Link to="/songs/lists" className="link-btn">‹ All lists</Link>
-        <ServiceView list={list} onEdit={() => setSearchParams({ edit: '1' })} onPreview={setPreviewId} />
+        <ServiceView list={list} onEdit={() => setSearchParams({ edit: '1' })} onPreview={setPreviewId} onUpdated={load} />
         {previewOverlay}
       </div>
     );
@@ -253,11 +254,12 @@ export default function ListPage() {
     load(result.list);
     const sent = result.emailNote
       || `Emailed to ${result.emailedTo.length === 1 ? result.emailedTo[0] : `${result.emailedTo.length} slides builders`}.`;
-    if (result.emailError) {
-      setError(result.emailError);
+    const kids = result.kidsSheetNote ? ` ${result.kidsSheetNote}` : '';
+    if (result.emailError || result.kidsSheetError) {
+      setError([result.emailError, result.kidsSheetError].filter(Boolean).join(' '));
     } else {
       // Back to the lists, with the confirmation shown there.
-      navigate('/songs/lists', { state: { flash: `Published ${listTitle(result.list)}. ${sent}` } });
+      navigate('/songs/lists', { state: { flash: `Published ${listTitle(result.list)}. ${sent}${kids}` } });
     }
   });
 
@@ -283,6 +285,7 @@ export default function ListPage() {
       </p>
 
       {!list.isNew && <ZipButton list={list} />}
+      {list.published && <KidsSheetLink list={list} onUpdated={load} />}
       {error && <div className="form-error">{error}</div>}
       {message && <div className="form-success">{message}</div>}
 

@@ -1,5 +1,6 @@
 import { listTitle } from './api/lists';
 import PitchButtons from './components/PitchButtons';
+import KidsSheetLink from './components/KidsSheetLink';
 import ZipButton from './components/ZipButton';
 import useWakeLock, { wakeLockSupported } from './components/useWakeLock';
 
@@ -9,7 +10,7 @@ const formatWhen = (iso) => new Date(iso).toLocaleString('en-US', { month: 'shor
 // can be changed by a stray tap. Shows the published version (what the
 // slides were made from). Tap a song for its preview (lyrics / slides);
 // pitch buttons; notes under each entry. Leaders get Edit.
-export default function ServiceView({ list, onEdit, onPreview }) {
+export default function ServiceView({ list, onEdit, onPreview, onUpdated }) {
   const [keepOn, setKeepOn] = useWakeLock();
   const pub = list.published;
   return (
@@ -52,6 +53,7 @@ export default function ServiceView({ list, onEdit, onPreview }) {
         ))}
       </ol>
       <ZipButton list={list} items={pub.items} published />
+      <KidsSheetLink list={list} onUpdated={onUpdated} />
     </div>
   );
 }

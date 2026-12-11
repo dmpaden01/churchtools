@@ -2,6 +2,7 @@ import { requireAuth } from '../../core/middleware/auth.js';
 import songsRouter from './routes/songs.js';
 import listsRouter from './routes/lists.js';
 import statsRouter from './routes/stats.js';
+import googleRouter from './routes/google.js';
 
 // Songs: the song library (slides, full scores, lyrics, keys) - and later
 // song lists, pitch playback and usage statistics.
@@ -34,5 +35,6 @@ export default {
     app.use('/api/songs', requireAuth, songsRouter);
     app.use('/api/song-lists', requireAuth, listsRouter);
     app.use('/api/song-stats', requireAuth, statsRouter);
+    app.use('/api/google', requireAuth, googleRouter);
   },
 };

@@ -1873,3 +1873,45 @@ a.primary-btn {
     display: none;
   }
 }
+
+/* Kids' sheet */
+.kids-sheet-link {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0;
+}
+
+.kids-sheet-error {
+  color: var(--amber);
+  font-size: 0.9rem;
+}
+
+.kids-sheet-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 560px;
+}
+
+.kids-sheet-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 0.9rem;
+  color: var(--text-h);
+}
+
+.kids-sheet-form input {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+}
+
+.kids-sheet-setup code {
+  font-size: 0.85em;
+}
