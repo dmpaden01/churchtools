@@ -82,7 +82,7 @@ export default function SlideViewer({ urls, title }) {
 
   return (
     <>
-      <p className="field-hint slide-hint">Tap a slide to show the slides one at a time, as big as your screen allows (tap the right or left side to move between them).</p>
+      <p className="field-hint slide-hint">Tap a slide to view it full screen. Tap the right or left to change slides.</p>
       <div className="slide-grid">
         {urls.map((url, i) => (
           <button type="button" key={url} className="slide-thumb" onClick={() => setOpen(i)} aria-label={`Slide ${i + 1}`}>
