@@ -29,6 +29,7 @@ function usePreviewSections() {
 }
 
 export default function SongPreview({ songId, onClose, onAdd, closeLabel = 'Close' }) {
+  const canDownload = useOutletContext()?.meta?.canDownload;
   const [song, setSong] = useState(null);
   const [error, setError] = useState(null);
   const [open, toggle] = usePreviewSections();
@@ -68,8 +69,8 @@ export default function SongPreview({ songId, onClose, onAdd, closeLabel = 'Clos
             <a href={`/songs/${song._id}`} target="_blank" rel="noreferrer">Open song page ↗</a>
           </p>
           <p className="song-preview-downloads">
-            {song.files?.slides && <a className="secondary-btn" href={fileUrl(song, song.files.slides.filename, true)}>Download slides</a>}
-            {song.files?.score && <a className="secondary-btn" href={fileUrl(song, song.files.score.filename)} target="_blank" rel="noreferrer">Full score</a>}
+            {canDownload && song.files?.slides && <a className="secondary-btn" href={fileUrl(song, song.files.slides.filename, true)}>Download slides</a>}
+            {canDownload && song.files?.score && <a className="secondary-btn" href={fileUrl(song, song.files.score.filename)} target="_blank" rel="noreferrer">Full score</a>}
           </p>
           {(song.key || song.firstNote) && (
             <div className="song-preview-pitch"><PitchButtons song={song} /></div>

@@ -162,6 +162,54 @@ export default function SongPage() {
   if (error && !song) return <div className="form-error">{error}</div>;
   if (!song) return <p className="family-search-status">Loading...</p>;
 
+  // Song viewers (e.g. small-group hosts): slides first, then the basics -
+  // no verification marks, editing or downloads.
+  if (!meta.canDownload) {
+    const basics = ['authors', 'key', 'firstNote', 'copyright'].filter((f) => song[f]);
+    return (
+      <div className="song-page song-page-simple">
+        <div className="song-page-top">
+          <button type="button" className="link-btn" onClick={() => navigate(-1)}>‹ Back</button>
+        </div>
+        <h2 className="song-title">
+          {song.songNumber && <span className="song-title-number">{song.songNumber}</span>}
+          {song.title}
+        </h2>
+        {song.alternateTitles?.length > 0 && <p className="song-alt-titles">Also known as: {song.alternateTitles.join(', ')}</p>}
+        <div className="song-meta-line">
+          {meta.sources[song.source]}
+          {song.keywords?.length > 0 && <> · {song.keywords.map((k) => <Link key={k} to={`/songs?keyword=${encodeURIComponent(k)}`} className="keyword-chip">{k}</Link>)}</>}
+        </div>
+        <section className="song-section">
+          <h3>Slides</h3>
+          <SlideViewer urls={slideImageUrls(song)} title={song.title} />
+        </section>
+        {basics.length > 0 && (
+          <section className="song-section">
+            <div className="song-fields">
+              {basics.map((field) => (
+                <div key={field} className="song-field">
+                  <div className="song-field-label">{meta.fieldLabels[field]}</div>
+                  <div className="song-field-value">
+                    {displayValue(field, song)}
+                    {(field === 'key' || field === 'firstNote') && <span className="field-pitch"><PitchButtons song={song} only={field} /></span>}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        {song.lyrics && (
+          <details className="song-section song-lyrics" open={lyricsOpen ?? false} onToggle={(e) => setLyricsOpen(e.currentTarget.open)}>
+            <summary className="song-lyrics-head"><h3>Lyrics</h3></summary>
+            <Lyrics lyrics={song.lyrics} doubtful={[]} />
+          </details>
+        )}
+        <SongUsage songId={song._id} linkLists={false} />
+      </div>
+    );
+  }
+
   const unverified = meta.verifiedFields.filter((f) => !song.verified?.[f]);
   const otherFields = meta.verifiedFields.filter((f) => f !== 'lyrics');
   const lyricsEntry = song.verified?.lyrics;
@@ -237,8 +285,8 @@ export default function SongPage() {
       )}
 
       <div className="song-downloads">
-        {song.files?.slides && <a className="secondary-btn" href={fileUrl(song, song.files.slides.filename, true)}>Download slides</a>}
-        {song.files?.score && <a className="secondary-btn" href={fileUrl(song, song.files.score.filename)} target="_blank" rel="noreferrer">Full score</a>}
+        {meta.canDownload && song.files?.slides && <a className="secondary-btn" href={fileUrl(song, song.files.slides.filename, true)}>Download slides</a>}
+        {meta.canDownload && song.files?.score && <a className="secondary-btn" href={fileUrl(song, song.files.score.filename)} target="_blank" rel="noreferrer">Full score</a>}
         {meta.canVerify && !reporting && <button type="button" className="link-btn" onClick={() => setReporting(true)}>Report a problem</button>}
       </div>
       {reporting && (
@@ -299,7 +347,7 @@ export default function SongPage() {
         )}
       </details>
 
-      <SongUsage songId={song._id} />
+      <SongUsage songId={song._id} linkLists={meta.canUseLists} />
 
       <section className="song-section">
         <h3>Slides</h3>

@@ -7,7 +7,10 @@ import { PUBLIC_DOMAIN } from '../fields.js';
 import { today, monthsBefore, publishedServices, usageSummary } from '../utils/usage.js';
 
 const router = express.Router();
-router.use(requireAnyPermission(['songs.slides', 'songs.leader', 'songs.admin']));
+// Song viewers get a song's own usage (song page, search hints); the
+// statistics page and the CCLI report are for the working roles.
+router.use(requireAnyPermission(['songs.view', 'songs.slides', 'songs.leader', 'songs.admin']));
+const forWorkers = requireAnyPermission(['songs.slides', 'songs.leader', 'songs.admin']);
 
 const isDate = (v) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
@@ -38,7 +41,7 @@ router.get('/song/:id', async (req, res) => {
 
 // GET /api/song-stats?months=3|6|12 or ?from=&to=[&source=][&keyword=]
 // Most used songs in the period, and songs used before but not in it.
-router.get('/', async (req, res) => {
+router.get('/', forWorkers, async (req, res) => {
   const now = today();
   const to = isDate(req.query.to) ? req.query.to : now;
   const months = [3, 6, 12].includes(Number(req.query.months)) ? Number(req.query.months) : 3;

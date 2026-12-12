@@ -14,9 +14,15 @@ export default {
   // new registrations by default.
   permissions: [
     {
+      key: 'songs.view',
+      label: 'Song viewer',
+      description: 'Search the song library and open songs to view their slides and lyrics - e.g. for small groups. No downloads, lists or statistics.',
+    },
+    {
       key: 'songs.slides',
       label: 'Slides builder',
       description: 'Browse songs, view slides and download slide files and full scores.',
+      implies: ['songs.view'],
     },
     {
       key: 'songs.leader',

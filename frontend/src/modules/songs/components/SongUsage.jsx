@@ -5,7 +5,7 @@ import ColumnChart from './ColumnChart';
 import { lastMonths } from './chartUtils';
 
 // Song page: how often it's been used, and when (from published lists).
-export default function SongUsage({ songId }) {
+export default function SongUsage({ songId, linkLists = true }) {
   const [usage, setUsage] = useState(null);
   const [showAll, setShowAll] = useState(false);
   useEffect(() => {
@@ -44,14 +44,14 @@ export default function SongUsage({ songId }) {
           {planned.length > 0 && (
             <p className="usage-planned">
               Planned: {planned.map((s, i) => (
-                <span key={s._id}>{i > 0 && ', '}<Link to={`/songs/lists/${s._id}`}>{shortDate(s.date)} {s.name}</Link></span>
+                <span key={s._id}>{i > 0 && ', '}{linkLists ? <Link to={`/songs/lists/${s._id}`}>{shortDate(s.date)} {s.name}</Link> : `${shortDate(s.date)} ${s.name}`}</span>
               ))}
             </p>
           )}
           {services.length > 0 && (
             <ul className="usage-services">
               {shown.map((s) => (
-                <li key={s._id}><Link to={`/songs/lists/${s._id}`}>{shortDate(s.date)} – {s.name}</Link></li>
+                <li key={s._id}>{linkLists ? <Link to={`/songs/lists/${s._id}`}>{shortDate(s.date)} – {s.name}</Link> : `${shortDate(s.date)} – ${s.name}`}</li>
               ))}
             </ul>
           )}

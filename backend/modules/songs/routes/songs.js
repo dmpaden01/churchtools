@@ -16,7 +16,11 @@ import { getServiceItems, setServiceItems } from '../models/SongsConfig.js';
 
 const router = express.Router();
 
-const ANY_SONGS = ['songs.slides', 'songs.leader', 'songs.admin'];
+const ANY_SONGS = ['songs.view', 'songs.slides', 'songs.leader', 'songs.admin'];
+// Song viewers can look but not take: no slide files or full scores, lists
+// or statistics pages - only those with a working songs role.
+const SONG_WORKERS = ['songs.slides', 'songs.leader', 'songs.admin'];
+const canDownload = (req) => SONG_WORKERS.some((p) => hasPermission(req, p));
 const canLead = (req) => hasPermission(req, 'songs.leader');
 const isSongAdmin = (req) => hasPermission(req, 'songs.admin');
 
@@ -77,6 +81,8 @@ router.get('/meta', (req, res) => {
     editable: isSongAdmin(req) ? ADMIN_FIELDS : canLead(req) ? LEADER_FIELDS : [],
     canVerify: canLead(req),
     canAdmin: isSongAdmin(req),
+    canDownload: canDownload(req),
+    canUseLists: canDownload(req),
   });
 });
 
@@ -207,6 +213,9 @@ router.get('/:id/files/:filename', async (req, res) => {
   if (filename === files.slides?.filename) download = files.slides;
   else if (filename === files.score?.filename) download = files.score;
   else if (!images.includes(filename)) return res.status(404).json({ error: 'File not found' });
+  // Slide pictures are for everyone who can see songs; the files themselves
+  // aren't for song viewers.
+  if (download && !canDownload(req)) return res.status(403).json({ error: 'You can view this song, but not download its files.' });
 
   res.set('Cache-Control', 'private, max-age=31536000, immutable');
   if (download && req.query.download) {
