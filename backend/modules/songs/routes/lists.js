@@ -102,6 +102,8 @@ async function present(req, list) {
     } : null,
     createdByName: list.createdByName,
     kidsSheet: (({ fileId, url, name, updatedAt, error } = {}) => (fileId || error ? { url, name, updatedAt, error } : null))(list.toObject().kidsSheet),
+    // Published for the kids' sheet's service - so a sheet can be made for it.
+    kidsSheetEligible: Boolean(list.published?.at && isKidsSheetList(list.published.name, await kidsSheetConfig())),
     mine: isMine(req, list),
     updatedByName: list.updatedByName,
     updatedAt: list.updatedAt,
@@ -288,7 +290,11 @@ export async function listEmail(list, changes) {
 // list and reported. -> { kidsSheet, note, error } or null (not applicable)
 async function updateKidsSheet(req, list, { changed }) {
   const config = await kidsSheetConfig();
-  if (!googleConfigured() || !config.refreshToken || !isKidsSheetList(list.published.name, config)) return null;
+  if (!isKidsSheetList(list.published.name, config)) return null;
+  const missing = !googleConfigured() ? "Google isn't set up on this server"
+    : !config.refreshToken ? "Google isn't connected yet"
+      : !config.templateId || !config.folderId ? "the template or folder isn't chosen yet" : null;
+  if (missing) return { skipped: `No kids' sheet was made: ${missing} (a song admin can fix this under Songs > Setup).` };
   try {
     list.kidsSheet = await makeKidsSheet(list, config);
   } catch (err) {
@@ -320,7 +326,8 @@ router.post('/:id/kids-sheet', requirePermission('songs.leader'), async (req, re
   if (!list) return;
   if (!list.published?.at) return res.status(400).json({ error: 'Publish the list first.' });
   const result = await updateKidsSheet(req, list, { changed: Boolean(list.toObject().kidsSheet?.fileId) });
-  if (!result) return res.status(400).json({ error: 'Kids\' sheets are only made for the lists set in Songs > Setup, once Google is connected.' });
+  if (!result) return res.status(400).json({ error: 'Kids\' sheets are only made for the service set in Songs > Setup (Sunday AM).' });
+  if (result.skipped) return res.status(400).json({ error: result.skipped });
   if (result.error) return res.status(502).json({ error: result.error, list: await present(req, list) });
   res.json({ list: await present(req, list), note: result.note });
 });
@@ -370,7 +377,7 @@ router.post('/:id/publish', requirePermission('songs.leader'), async (req, res) 
     emailError = `Published, but the email couldn't be sent: ${err.message}`;
   }
   const kids = await updateKidsSheet(req, list, { changed: Boolean(before && list.toObject().kidsSheet?.fileId) });
-  res.json({ list: await present(req, list), emailedTo, emailError, emailNote, changes, kidsSheetNote: kids?.note, kidsSheetError: kids?.error });
+  res.json({ list: await present(req, list), emailedTo, emailError, emailNote, changes, kidsSheetNote: kids?.note || kids?.skipped, kidsSheetError: kids?.error });
 });
 
 // DELETE /api/song-lists/:id - drafts by whoever made them (or song

@@ -7,7 +7,7 @@ export default function KidsSheetLink({ list, onUpdated }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const sheet = list.kidsSheet;
-  if (!sheet) return null;
+  if (!sheet && !(list.kidsSheetEligible && list.canEdit)) return null;
   const retry = async () => {
     setBusy(true);
     setError(null);
@@ -23,10 +23,16 @@ export default function KidsSheetLink({ list, onUpdated }) {
   };
   return (
     <div className="kids-sheet-link">
-      {sheet.url && (
+      {!sheet && (
+        <>
+          <button type="button" className="secondary-btn" disabled={busy} onClick={retry}>{busy ? 'Making…' : 'Make kids\' sheet'}</button>
+          {error && <span className="kids-sheet-error">{error}</span>}
+        </>
+      )}
+      {sheet?.url && (
         <a href={sheet.url} target="_blank" rel="noreferrer" className="secondary-btn">Kids&apos; sheet ↗</a>
       )}
-      {(sheet.error || error) && (
+      {sheet && (sheet.error || error) && (
         <span className="kids-sheet-error">
           {error || `The kids' sheet couldn't be ${sheet.url ? 'updated' : 'made'}: ${sheet.error}`}
           {list.canEdit && (
