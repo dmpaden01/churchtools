@@ -1919,3 +1919,140 @@ a.primary-btn {
 .slide-hint {
   margin: -4px 0 8px;
 }
+
+/* Lyrics beside the slides (checking / editing) */
+.lyrics-check {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--bg);
+}
+
+.lyrics-check-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lyrics-check-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-h);
+}
+
+.lyrics-check-actions {
+  display: flex;
+  gap: 6px;
+  flex: 0 0 auto;
+}
+
+.lyrics-check-error {
+  margin: 6px 12px 0;
+}
+
+.lyrics-check-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.lyrics-check-slide {
+  position: relative;
+  flex: 0 0 auto;
+  height: min(42%, calc(56.25vw + 24px));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px 36px 20px;
+  border-bottom: 1px solid var(--border);
+  background: var(--border);
+  user-select: none;
+  cursor: pointer;
+}
+
+.lyrics-check-slide img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  background: #fff;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 15%);
+}
+
+.lyrics-check-nav {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 32px;
+  height: 48px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-h);
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.lyrics-check-nav:disabled {
+  opacity: 0.25;
+  cursor: default;
+}
+
+.lyrics-check-nav.is-prev { left: 2px; }
+.lyrics-check-nav.is-next { right: 2px; }
+
+.lyrics-check-count {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 0.78rem;
+  color: var(--text);
+}
+
+.lyrics-check-text {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 10px 14px 24px;
+}
+
+.lyrics-check-text.is-editing {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow: hidden;
+  padding-bottom: 10px;
+}
+
+.lyrics-check-text.is-editing .lyrics-input {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  box-sizing: border-box;
+  resize: none;
+}
+
+/* Wide screens: slide on the left, lyrics on the right. */
+@media (min-width: 900px) {
+  .lyrics-check-body {
+    flex-direction: row;
+  }
+
+  .lyrics-check-slide {
+    height: auto;
+    flex: 0 0 58%;
+    border-bottom: none;
+    border-right: 1px solid var(--border);
+  }
+}

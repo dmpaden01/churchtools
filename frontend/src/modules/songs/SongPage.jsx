@@ -7,6 +7,7 @@ import SlideViewer from './components/SlideViewer';
 import Lyrics from './components/Lyrics';
 import FieldEditor from './components/FieldEditor';
 import SongUsage from './components/SongUsage';
+import LyricsCheck from './components/LyricsCheck';
 import PitchButtons from './components/PitchButtons';
 
 const formatDate = (iso) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -124,6 +125,7 @@ export default function SongPage() {
   const [busy, setBusy] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [lyricsOpen, setLyricsOpen] = useState(null); // null = default
+  const [checking, setChecking] = useState(null); // null | 'view' | 'edit' (lyrics beside the slides)
   const [editing, setEditing] = useState(null); // field name being edited
   const [keywordSuggestions, setKeywordSuggestions] = useState([]);
 
@@ -328,8 +330,11 @@ export default function SongPage() {
           <h3>Lyrics</h3>
           {/* Clicks here shouldn't fold the lyrics away. */}
           <div className="song-field-status" onClick={(e) => e.preventDefault()}>
+            {(meta.canVerify || meta.editable.includes('lyrics')) && song.files?.slideCount > 0 && (
+              <button type="button" className="link-btn" onClick={() => setChecking('view')} disabled={busy}>Check with slides</button>
+            )}
             {meta.editable.includes('lyrics') && editing !== 'lyrics' && (
-              <button type="button" className="link-btn" onClick={() => { setLyricsOpen(true); setEditing('lyrics'); }} disabled={busy}>Edit</button>
+              <button type="button" className="link-btn" onClick={() => (song.files?.slideCount ? setChecking('edit') : (setLyricsOpen(true), setEditing('lyrics')))} disabled={busy}>Edit</button>
             )}
             {lyricsEntry ? <VerifiedNote entry={lyricsEntry} />
               : meta.canVerify ? (
@@ -346,6 +351,21 @@ export default function SongPage() {
           <Lyrics lyrics={song.lyrics} doubtful={lyricsEntry ? [] : song.lowConfidenceWords} />
         )}
       </details>
+
+      {checking && (
+        <LyricsCheck
+          song={song}
+          urls={slideImageUrls(song)}
+          startEditing={checking === 'edit'}
+          canEdit={meta.editable.includes('lyrics')}
+          canVerify={meta.canVerify}
+          verified={Boolean(lyricsEntry)}
+          doubtful={song.lowConfidenceWords || []}
+          onSave={(value) => saveField('lyrics', value)}
+          onVerify={async () => setSong(await verifyFields(song._id, ['lyrics']))}
+          onClose={() => setChecking(null)}
+        />
+      )}
 
       <SongUsage songId={song._id} linkLists={meta.canUseLists} />
 
