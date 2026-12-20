@@ -288,7 +288,7 @@ export async function listEmail(list, changes) {
 // Make or update the kids' sheet for a published Sunday AM list and email
 // whoever prints it. Never fails the publish: problems are saved on the
 // list and reported. -> { kidsSheet, note, error } or null (not applicable)
-async function updateKidsSheet(req, list, { changed }) {
+async function updateKidsSheet(req, list, { changed, fresh = false }) {
   const config = await kidsSheetConfig();
   if (!isKidsSheetList(list.published.name, config)) return null;
   const missing = !googleConfigured() ? "Google isn't set up on this server"
@@ -296,7 +296,7 @@ async function updateKidsSheet(req, list, { changed }) {
       : !config.templateId || !config.folderId ? "the template or folder isn't chosen yet" : null;
   if (missing) return { skipped: `No kids' sheet was made: ${missing} (a song admin can fix this under Songs > Setup).` };
   try {
-    list.kidsSheet = await makeKidsSheet(list, config);
+    list.kidsSheet = await makeKidsSheet(list, config, { fresh });
   } catch (err) {
     list.kidsSheet = { ...(list.toObject().kidsSheet || {}), error: err.message };
     await list.save();
@@ -320,12 +320,13 @@ async function updateKidsSheet(req, list, { changed }) {
 }
 
 // POST /api/song-lists/:id/kids-sheet - make (or remake) the kids' sheet
-// for a published list, e.g. after fixing the Google settings.
+// for a published list, e.g. after fixing the Google settings. { fresh: true }
+// starts over from the template (after changing it), trashing the old sheet.
 router.post('/:id/kids-sheet', requirePermission('songs.leader'), async (req, res) => {
   const list = await findList(req, res);
   if (!list) return;
   if (!list.published?.at) return res.status(400).json({ error: 'Publish the list first.' });
-  const result = await updateKidsSheet(req, list, { changed: Boolean(list.toObject().kidsSheet?.fileId) });
+  const result = await updateKidsSheet(req, list, { changed: Boolean(list.toObject().kidsSheet?.fileId), fresh: req.body?.fresh === true });
   if (!result) return res.status(400).json({ error: 'Kids\' sheets are only made for the service set in Songs > Setup (Sunday AM).' });
   if (result.skipped) return res.status(400).json({ error: result.skipped });
   if (result.error) return res.status(502).json({ error: result.error, list: await present(req, list) });
