@@ -86,15 +86,16 @@ export async function templateMarkers(templateId) {
 }
 
 // Create or update the sheet for a published list. Returns the list's new
-// kidsSheet record ({ fileId, url, name, boxes, updatedAt }).
-export async function makeKidsSheet(list, config) {
+// kidsSheet record ({ fileId, url, name, boxes, updatedAt }). fresh: make a
+// new copy of the template (e.g. after changing it) and trash the old file.
+export async function makeKidsSheet(list, config, { fresh = false } = {}) {
   if (!config.templateId || !config.folderId) throw new Error('The kids\' sheet template or folder is not set (Songs > Setup).');
   const values = await sheetValues(list.published);
   const name = `snfk_${list.published.date}`;
   const prev = (list.toObject ? list.toObject().kidsSheet : list.kidsSheet) || {};
   const existing = prev.fileId ? await google(`${DRIVE}/${prev.fileId}?fields=id,name,trashed,webViewLink&supportsAllDrives=true`).catch(() => null) : null;
 
-  if (existing && !existing.trashed) {
+  if (existing && !existing.trashed && !fresh) {
     // Update in place: replace each filled box's whole text, keeping its
     // first character until the new text is in so its formatting carries
     // over. Edits elsewhere on the sheet are left alone.
@@ -127,7 +128,10 @@ export async function makeKidsSheet(list, config) {
       if (m === 'SONGS') songsFont = s.fontSize;
     }
   }
-  if (!boxes.SONGS) throw new Error('The template has no {{SONGS}} box.');
+  if (!boxes.SONGS) {
+    await google(`${DRIVE}/${copy.id}?supportsAllDrives=true`, { method: 'DELETE' }).catch(() => {});
+    throw new Error('The template has no {{SONGS}} box.');
+  }
   await google(`${SLIDES}/${copy.id}:batchUpdate`, {
     method: 'POST',
     body: {
@@ -139,5 +143,9 @@ export async function makeKidsSheet(list, config) {
       ],
     },
   });
+  // Only once the new one is ready, so a failure leaves the old sheet.
+  if (existing && !existing.trashed) {
+    await google(`${DRIVE}/${existing.id}?supportsAllDrives=true`, { method: 'PATCH', body: { trashed: true } }).catch(() => {});
+  }
   return { fileId: copy.id, url: copy.webViewLink, name, boxes, updatedAt: new Date(), error: null };
 }

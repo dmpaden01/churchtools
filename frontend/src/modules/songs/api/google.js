@@ -9,4 +9,4 @@ const json = (method, body) => ({ method, headers: { 'Content-Type': 'applicatio
 export const getGoogleStatus = () => request('/api/google/status', {}, 'Failed to load the Google settings');
 export const saveKidsSheetSettings = (body) => request('/api/google/settings', json('PUT', body), 'Failed to save');
 export const disconnectGoogle = () => request('/api/google/disconnect', { method: 'POST' }, 'Failed to disconnect');
-export const remakeKidsSheet = (listId) => request(`/api/song-lists/${listId}/kids-sheet`, { method: 'POST' }, "Failed to make the kids' sheet");
+export const remakeKidsSheet = (listId, { fresh = false } = {}) => request(`/api/song-lists/${listId}/kids-sheet`, json('POST', { fresh }), "Failed to make the kids' sheet");
